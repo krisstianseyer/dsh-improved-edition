@@ -1,9 +1,10 @@
 /**
- * Appearance and font row slot stores: mirrors of the theme service
+ * Appearance, accent, and font row slot stores: mirrors of the theme service
  * snapshot. The plugin's apply-world change listener is the only writer; the
  * row components read via props.useStore.
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
+import { DEFAULT_ACCENT } from '../accent.ts'
 import { DEFAULT_FONT_SIZES, type FontFamilies, type FontSizes, type ThemePreference } from '../theme-settings.ts'
 
 /** Store state mirrored from the theme snapshot. */
@@ -30,6 +31,36 @@ export function createAppearanceRowStore(): EngineStoreHandle<AppearanceRowState
       sync: (d, preference: ThemePreference, revision: number) => {
         if (revision <= d.revision) return
         d.preference = preference
+        d.revision = revision
+      },
+    },
+  })
+}
+
+/** Store state mirrored from the theme snapshot's accent. */
+export interface AccentRowState {
+  /** Persisted accent color as a normalized `#rrggbb` value. */
+  accent: string
+  /** Service revision; -1 until first sync so revision 0 lands as a change. */
+  revision: number
+}
+
+/** Declared action shape giving the exported factory a stable return type. */
+type AccentRowActions = {
+  sync: (draft: AccentRowState, accent: string, revision: number) => void
+}
+
+/**
+ * Declares the accent row state and write surface.
+ * @returns the store handle.
+ */
+export function createAccentRowStore(): EngineStoreHandle<AccentRowState, AccentRowActions> {
+  return defineStore({
+    init: (): AccentRowState => ({ accent: DEFAULT_ACCENT, revision: -1 }),
+    actions: {
+      sync: (d, accent: string, revision: number) => {
+        if (revision <= d.revision) return
+        d.accent = accent
         d.revision = revision
       },
     },

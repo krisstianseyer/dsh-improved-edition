@@ -1,0 +1,29 @@
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 24px;
+  padding: 0 10px;
+  background-color: var(--dsw-alias-bg-base);
+  border-top: 0.5px solid var(--dsw-alias-border-selected);
+}
+
+.link {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  text-decoration: none;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.link:focus-visible {
+  color: var(--dsw-alias-label-secondary);
+  text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    color: var(--dsw-alias-label-secondary);
+    text-decoration: underline;
+  }
+}

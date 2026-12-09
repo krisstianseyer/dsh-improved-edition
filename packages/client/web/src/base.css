@@ -17,6 +17,7 @@ html {
 body {
   font-family: var(
     --dsw-font-family,
+    Verdana,
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',

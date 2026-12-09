@@ -157,6 +157,19 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'workspace/rename': 'owner-only', // owner renames a Workspace
   'workspace/unarchiveSession': 'owner-only', // owner unarchives a Session
   'workspace/unpinSession': 'owner-only', // owner unpins a Session
+  'workspace/organizationSnapshot': 'owner-only', // owner reads Projects, folders, and node glyphs
+  'workspace/followOrganization': 'owner-only', // owner follows Projects, folders, and node glyphs
+  'workspace/createProject': 'owner-only', // owner creates a Project
+  'workspace/renameProject': 'owner-only', // owner renames a Project
+  'workspace/moveProject': 'owner-only', // owner reparents or reorders a Project
+  'workspace/deleteProject': 'owner-only', // owner deletes a Project
+  'workspace/assignWorkspaceProject': 'owner-only', // owner groups a Workspace under a Project
+  'workspace/createFolder': 'owner-only', // owner creates a Workspace folder
+  'workspace/renameFolder': 'owner-only', // owner renames a Workspace folder
+  'workspace/moveFolder': 'owner-only', // owner reparents or reorders a Workspace folder
+  'workspace/deleteFolder': 'owner-only', // owner deletes a Workspace folder
+  'workspace/placeSession': 'owner-only', // owner places a Session in a folder
+  'workspace/setOrganizationGlyph': 'owner-only', // owner changes a node glyph or accent
   'workspaceFiles/changes': 'owner-only', // owner Workspace file access
   'workspaceFiles/list': 'owner-only', // owner Workspace file access'
   'workspaceFiles/read': 'owner-only', // absolute paths reach files outside the Workspace, so no share offers it

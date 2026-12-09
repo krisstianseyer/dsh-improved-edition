@@ -83,11 +83,10 @@ async function followOrganization(
       for await (const snapshot of ctx.remote.workspace.followOrganization(signal)) {
         model.replace(snapshot)
       }
+      return
     } catch (error) {
-      if (signal.aborted) return
       model.fail(error)
     }
-    if (signal.aborted) return
     await new Promise<void>((resolve) => { setTimeout(resolve, 1_000) })
   }
 }

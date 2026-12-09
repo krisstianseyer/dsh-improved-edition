@@ -28,6 +28,7 @@ export function themeSnapshot(options: ThemeHookOptions = {}): ThemeSnapshot {
     preference: colorScheme,
     fontSizes: Object.freeze({ text: 14, code: 11, terminal: 13 }),
     fontFamilies: Object.freeze({ text: '', code: '', terminal: '' }),
+    accent: '#4176e6',
     active: colorScheme === 'dark' ? DARK : LIGHT,
     themes: Object.freeze([LIGHT, DARK]),
     revision: 0,

@@ -93,6 +93,7 @@ function mount(initial: TerminalViewState | undefined = idle, dictionary = en) {
   let visible = true
   let theme: ThemeSnapshot = {
     preference: 'light', fontSizes: { text: 14, code: 11, terminal: 13 }, fontFamilies: { text: '', code: '', terminal: '' },
+    accent: '#4176e6',
     active: { id: 'light', colorScheme: 'light', tokens: {} }, themes: [], revision: 0,
   }
   const detach = vi.fn()

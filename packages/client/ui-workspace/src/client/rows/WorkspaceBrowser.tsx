@@ -29,11 +29,13 @@ import {
 import type {
   SessionListState, SessionSearchResultItem,
 } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { FolderId, OrganizationSnapshot, OrganizationState, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsRenderSlots, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DirectoryFlowOwnerProps, WorkspaceBrowserProps } from '../contract/slots.ts'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher.tsx'
+import { FolderRows } from './FolderRows.tsx'
 import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
 import {
   currentRowSessionId, deriveFlat, deriveGroups, deriveSearchResults, orderByRecency, sessionSearchIndex, owningGroupKey,
@@ -49,6 +51,13 @@ import css from './WorkspaceBrowser.module.css'
  * focus() forces a synchronous layout and would jank the slide.
  */
 const EXPAND_SLIDE_MS = 300
+/** Absent organization state for composed fixtures that predate the hook. */
+const EMPTY_ORGANIZATION: OrganizationState = {
+  organization: { projects: [], folders: [], workspaceMeta: [], sessionMeta: [] },
+  state: 'loading',
+  error: null,
+}
+const useEmptyOrganization: SnapshotSelectorHook<OrganizationState> = selector => selector(EMPTY_ORGANIZATION)
 /** Pause between the latest keystroke and a Host content-search request. */
 const SEARCH_DEBOUNCE_MS = 250
 /** `session.search` wire bound, measured in JavaScript UTF-16 code units. */
@@ -296,6 +305,12 @@ type SessionTreeProps = Pick<
   revealSessionId?: SessionId | undefined
   /** Acknowledge that the chosen Session row has been revealed. */
   onSessionRevealed: (sessionId: SessionId) => void
+  /** Projects, Workspace folders, and node metadata. */
+  organization: OrganizationSnapshot
+  /** Create a folder (or subfolder) inside the active Workspace. */
+  createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
+  /** Move a Session into a folder of its Workspace, or to the Workspace root. */
+  fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -359,6 +374,7 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
+  organization, createFolder, fileSession,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -513,6 +529,12 @@ function SessionTree({
     rowKeys.push(`workspace:${group.key}`)
     const childRows = group.expanded ? children.map(child => renderGroup(child, depth + 1)) : []
     const sessions = visible.rows
+    const workspaceFolders = workspaceId === undefined
+      ? []
+      : organization.folders.filter(folder => folder.workspaceId === workspaceId)
+    const placedSessionIds = new Set(workspaceFolders.flatMap(folder => folder.sessionIds))
+    const sessionsById = new Map(group.sessions.map(node => [node.id, node]))
+    const rootSessions = sessions.filter(node => !placedSessionIds.has(node.id))
     for (const node of sessions) rowKeys.push(`session:${node.id}`)
     if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`)
     const workspaceMarker = workspaceId !== undefined && workspaceDrag?.over?.id === workspaceId
@@ -544,6 +566,57 @@ function SessionTree({
       : (half: 'before' | 'after') => {
         commitWorkspaceDrag(workspaceDrag, { id: workspaceId, half })
       }
+    // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- renders the section's Session rows with its drag state.
+    const renderSessionRow = (node: SessionNode): ReactNode => {
+      // Session drag never leaves its browser-local account, and pinned
+      // rows reorder only within their leading pinned block.
+      const sameGroupDrag = drag !== null && drag.accountKey === group.key
+      const compatibleTarget = sameGroupDrag && drag.pinned === node.pinned
+      const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
+        node.blank ? 'after' : half
+      const dragProps = {
+        start: () => {
+          sessionDropCommitted.current = false
+          setDrag({ accountKey: group.key, sessionId: node.id, pinned: node.pinned, over: null })
+        },
+        active: compatibleTarget,
+        marker: sameGroupDrag && drag.over?.id === node.id ? drag.over.half : null,
+        hover: (half: 'before' | 'after') => {
+          /* v8 ignore next -- narrowing guard: Rows gates hover on `active`, which is false while the drag state is null. */
+          setDrag(d => (d === null ? d : {
+            ...d, over: { id: node.id, half: normalizeHalf(half) },
+          }))
+        },
+        drop: (half: 'before' | 'after') => {
+          /* v8 ignore next -- narrowing guard: Rows gates drop on `active`, which is false while the drag state is null. */
+          if (drag === null) return
+          commitSessionDrag(drag, { id: node.id, half: normalizeHalf(half) })
+        },
+        end: (claimed: boolean) => {
+          if (!claimed && drag?.over !== null && drag?.over !== undefined) commitSessionDrag(drag, drag.over)
+          else setDrag(null)
+          sessionDropCommitted.current = false
+        },
+      }
+      return (
+        <SessionNodeItem
+          key={node.id}
+          node={node}
+          currentId={current}
+          now={now}
+          onOpen={open}
+          onRenameRequest={onSessionRenameRequest}
+          renderSlot={renderSlot}
+          renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
+          useContextMenuOpener={useContextMenuOpener}
+          onReveal={node.id === revealSessionId && group.key === revealGroup ? revealSession : undefined}
+          drag={dragProps}
+          home={home}
+          useSessionAccess={useSessionAccess}
+          t={t}
+        />
+      )
+    }
     return (
     // Group section: header, descendant Workspaces, and own Session rows. The
     // inter-group breathing room is the section's own margin
@@ -603,56 +676,19 @@ function SessionTree({
             {childRows}
           </div>
         )}
-        {sessions.map((node) => {
-        // Session drag never leaves its browser-local account, and pinned
-        // rows reorder only within their leading pinned block.
-          const sameGroupDrag = drag !== null && drag.accountKey === group.key
-          const compatibleTarget = sameGroupDrag && drag.pinned === node.pinned
-          const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
-            node.blank ? 'after' : half
-          const dragProps = {
-            start: () => {
-              sessionDropCommitted.current = false
-              setDrag({ accountKey: group.key, sessionId: node.id, pinned: node.pinned, over: null })
-            },
-            active: compatibleTarget,
-            marker: sameGroupDrag && drag.over?.id === node.id ? drag.over.half : null,
-            hover: (half: 'before' | 'after') => {
-            /* v8 ignore next -- narrowing guard: Rows gates hover on `active`, which is false while the drag state is null. */
-              setDrag(d => (d === null ? d : {
-                ...d, over: { id: node.id, half: normalizeHalf(half) },
-              }))
-            },
-            drop: (half: 'before' | 'after') => {
-            /* v8 ignore next -- narrowing guard: Rows gates drop on `active`, which is false while the drag state is null. */
-              if (drag === null) return
-              commitSessionDrag(drag, { id: node.id, half: normalizeHalf(half) })
-            },
-            end: (claimed: boolean) => {
-              if (!claimed && drag?.over !== null && drag?.over !== undefined) commitSessionDrag(drag, drag.over)
-              else setDrag(null)
-              sessionDropCommitted.current = false
-            },
-          }
-          return (
-            <SessionNodeItem
-              key={node.id}
-              node={node}
-              currentId={current}
-              now={now}
-              onOpen={open}
-              onRenameRequest={onSessionRenameRequest}
-              renderSlot={renderSlot}
-              renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
-              useContextMenuOpener={useContextMenuOpener}
-              onReveal={node.id === revealSessionId && group.key === revealGroup ? revealSession : undefined}
-              drag={dragProps}
-              home={home}
-              useSessionAccess={useSessionAccess}
-              t={t}
-            />
-          )
-        })}
+        {workspaceFolders.length > 0 && workspaceId !== undefined && (
+          <FolderRows
+            workspaceId={workspaceId}
+            folders={workspaceFolders}
+            organization={organization}
+            sessionsById={sessionsById}
+            renderSession={renderSessionRow}
+            fileSession={fileSession}
+            createFolder={createFolder}
+            t={t}
+          />
+        )}
+        {rootSessions.map(renderSessionRow)}
         {collapsed.hiddenCount > 0 && (
           <button
             type="button"
@@ -939,6 +975,7 @@ export function WorkspaceBrowser({
   useSessionAccess,
   useWorkspaceAccess,
   useWorkspaces,
+  useOrganization = useEmptyOrganization,
   useStore,
   actions,
   startSession,
@@ -950,6 +987,8 @@ export function WorkspaceBrowser({
   insertWorkspaceBefore,
   unarchiveSession,
   createWorkspace,
+  createFolder,
+  fileSession,
   searchSessions,
   searchResultLimit,
   useDirectoryFlow,
@@ -971,6 +1010,8 @@ export function WorkspaceBrowser({
   // Ordering remains live while the rail or search replaces the list body.
   const list = useSessions(state => state)
   const storedWorkspaces = useWorkspaces(state => state.items)
+  const organizationState = useOrganization(state => state)
+  const organization = organizationState.organization
   // The resolved name, not `t`, is the memo dependency: the bound seat keeps
   // its identity across a language switch.
   const defaultWorkspaceName = t('workspace.defaultName')
@@ -1005,8 +1046,19 @@ export function WorkspaceBrowser({
     open(sessionId)
   }, [archivedSessionIds, notifyArchivedNotOpenable, open])
   const leaveArchivedOnly = useCallback((): void => { actions.setArchivedFilter('default') }, [actions])
+  const selectWorkspace = useCallback((workspaceId: WorkspaceId): void => {
+    setSelectedWorkspaceId(workspaceId)
+    actions.setGroupExpanded(workspaceId, true)
+  }, [actions])
   const workspaceReady = workspacePhase === 'ready' && workspaceStreamState !== 'loading'
   const currentRowId = currentRowSessionId(list)
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<WorkspaceId | ''>('')
+  const currentWorkspace = currentRowId === undefined
+    ? undefined
+    : workspaces.find(workspace => workspace.sessionIds.includes(currentRowId))
+  const activeWorkspaceId = selectedWorkspaceId !== '' && workspaces.some(workspace => workspace.workspaceId === selectedWorkspaceId)
+    ? selectedWorkspaceId
+    : currentWorkspace?.workspaceId ?? workspaces[0]?.workspaceId
   const currentBlank = currentRowId !== undefined && list.byId[currentRowId]?.blank === true ? currentRowId : undefined
   const ungroupedMemberIds = useMemo(() => {
     const accounted = new Set(workspaces.flatMap(workspace => workspace.sessionIds))
@@ -1034,6 +1086,12 @@ export function WorkspaceBrowser({
       ),
     }
   }), [currentBlank, list.byId, orderBy, orderState, sessionOrderByAccount, workspaces])
+  const focusWorkspaces = useMemo(
+    () => selectedWorkspaceId === ''
+      ? orderedWorkspaces
+      : orderedWorkspaces.filter(workspace => workspace.workspaceId === selectedWorkspaceId),
+    [orderedWorkspaces, selectedWorkspaceId],
+  )
   const orderedUngroupedSessionIds = useMemo(() => {
     const baseOrder = orderBy === 'updated'
       ? orderByRecency(ungroupedMemberIds, list.byId)
@@ -1377,6 +1435,16 @@ export function WorkspaceBrowser({
         />
       </div>
 
+      {wide && groupBy !== 'flat' && normalizedQuery === '' && organizationState.state === 'ready' && (
+        <WorkspaceSwitcher
+          workspaces={orderedWorkspaces}
+          organization={organization}
+          activeId={activeWorkspaceId}
+          onSelect={selectWorkspace}
+          t={t}
+        />
+      )}
+
       {/* The collapsed rail keeps search as its own 36px control. */}
       {!wide && <div className={css.search}>
         <Tooltip label={t('search')} shortcutKeys={searchShortcut?.keys} portal>
@@ -1451,8 +1519,11 @@ export function WorkspaceBrowser({
                 renderSlot={renderSlot}
                 renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
                 useContextMenuOpener={useContextMenuOpener}
-                workspaces={orderedWorkspaces}
+                workspaces={focusWorkspaces}
                 ungroupedSessionIds={orderedUngroupedSessionIds}
+                organization={organization}
+                createFolder={createFolder}
+                fileSession={fileSession}
                 workspaceReady={workspaceReady}
                 nestWorkspaces={groupBy === 'workspace-tree'}
                 animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}`}

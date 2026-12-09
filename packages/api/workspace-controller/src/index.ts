@@ -305,8 +305,8 @@ export class WorkspaceController extends TypertRemoteService {
    * @returns Projects, Workspace folders, and node metadata.
    */
   @Remote('organizationSnapshot')
-  async organizationSnapshot(): Promise<OrganizationSnapshot> {
-    return this.requireOrganizationFeed().baseline()
+  organizationSnapshot(): Promise<OrganizationSnapshot> {
+    return Promise.resolve(this.requireOrganizationFeed().baseline())
   }
 
   /**

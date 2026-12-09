@@ -20,6 +20,8 @@ import { createLayoutStore } from './stores.ts'
 import { LayoutController } from './service.ts'
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { en, ja, es, fr, de, ru, pt, zh } from './shortcut-locales.ts'
+import { de as gbDe, en as gbEn, es as gbEs, fr as gbFr, ja as gbJa, pt as gbPt, ru as gbRu, zh as gbZh, type ShellKey } from './give-back-locales.ts'
+import { GiveBackLink } from './GiveBackLink.tsx'
 import { ThemePresenter } from './theme-presenter.ts'
 
 // Contract exports only (export-convergence rule: cross-package consumers
@@ -44,6 +46,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Layout keyboard command labels. */
     'shortcuts.layout': keyof typeof zh
+    /** Shell status-bar copy. */
+    'shell.giveBack': ShellKey
   }
 
   interface GlobalStandardProps {
@@ -228,7 +232,17 @@ export function apply(ctx: ClientContext): void {
     })
     const disposePanels = ctx.slots.subscribe('main', retainMainPanels)
     retainMainPanels()
+    const disposeGiveBackLocale = ctx.locale.register('shell.giveBack', {
+      zh: gbZh, en: gbEn, ja: gbJa, es: gbEs, fr: gbFr, de: gbDe, ru: gbRu, pt: gbPt,
+    })
+    const disposeGiveBack = ctx.slots.inject('shell.bottom', () => ctx.slots.register({
+      name: 'shell.bottom',
+      priority: 10,
+      locale: 'shell.giveBack',
+    }, GiveBackLink))
     return () => {
+      disposeGiveBack()
+      disposeGiveBackLocale()
       disposeShortcut()
       layout.dispose()
       disposePanels()

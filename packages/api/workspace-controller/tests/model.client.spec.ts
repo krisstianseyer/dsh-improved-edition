@@ -23,6 +23,7 @@ import type {
   WorkspaceValue,
   WorkspaceId,
   WorkspaceView,
+  OrganizationSnapshot,
 } from '../src/types.ts'
 import { RemoteError, type RemoteFailure, type RemoteResult, type RemoteStreamHandle } from '@deepseek-ai/dsh-typert-protocol'
 import { streamHandle } from '@deepseek-ai/dsh-remote-mock'
@@ -45,6 +46,8 @@ function workspace(
     updatedAt,
   }
 }
+
+const ORGANIZATION: OrganizationSnapshot = { projects: [], folders: [], workspaceMeta: [], sessionMeta: [] }
 
 function remoteOk<T>(value: T): RemoteResult<T> {
   return { ok: true, value }
@@ -108,6 +111,20 @@ class FakeWorkspaceRemote implements WorkspaceRemote {
     _request: WorkspaceUnpinSessionRequest,
   ) => Promise<RemoteResult<WorkspacePinValue>> = () =>
     Promise.resolve(remoteOk({ pinnedSessionIds: [] }))
+  readonly organizationSnapshot: WorkspaceRemote['organizationSnapshot'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly followOrganization: WorkspaceRemote['followOrganization'] = () =>
+    streamHandle<OrganizationSnapshot>((async function* (): AsyncIterable<OrganizationSnapshot> {})())
+  readonly createProject: WorkspaceRemote['createProject'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly renameProject: WorkspaceRemote['renameProject'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly moveProject: WorkspaceRemote['moveProject'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly deleteProject: WorkspaceRemote['deleteProject'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly assignWorkspaceProject: WorkspaceRemote['assignWorkspaceProject'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly createFolder: WorkspaceRemote['createFolder'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly renameFolder: WorkspaceRemote['renameFolder'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly moveFolder: WorkspaceRemote['moveFolder'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly deleteFolder: WorkspaceRemote['deleteFolder'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly placeSession: WorkspaceRemote['placeSession'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  readonly setOrganizationGlyph: WorkspaceRemote['setOrganizationGlyph'] = vi.fn(async () => remoteOk(ORGANIZATION))
 
   create(request: WorkspaceCreateRequest): Promise<RemoteResult<WorkspaceCreateValue>> {
     this.record('create', request)

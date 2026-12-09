@@ -288,10 +288,12 @@ describe('ThemeRuntime', () => {
       '--new': { light: 'new-light', dark: 'new-dark' },
     })
     stale()
-    expect(theme.getTheme().active.tokens).toEqual({ '--new': 'new-light' })
+    expect(theme.getTheme().active.tokens).toMatchObject({ '--new': 'new-light' })
     current()
     current()
-    expect(theme.getTheme().active.tokens).toEqual({})
+    const tokens = theme.getTheme().active.tokens
+    expect(tokens['--new']).toBeUndefined()
+    expect(tokens['--old']).toBeUndefined()
     expect(events).toHaveLength(3)
   })
 

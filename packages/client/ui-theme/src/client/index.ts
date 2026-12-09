@@ -19,15 +19,21 @@ import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type { AccentRowInjected } from './AccentRow.tsx'
+import { AccentRow } from './AccentRow.tsx'
 import type { AppearanceRowInjected } from './AppearanceRow.tsx'
 import { AppearanceRow } from './AppearanceRow.tsx'
 import type { FontSettingsInjected } from './FontSettingsGroup.tsx'
 import { FontSettingsGroup } from './FontSettingsGroup.tsx'
-import { createAppearanceRowStore, createFontRowStore } from './settings-store.ts'
+import { createAccentRowStore, createAppearanceRowStore, createFontRowStore } from './settings-store.ts'
 import { ICON_SYMBOLS, type IconSymbolId } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { installIconSprite, type IconReplacements } from './icon-sprite.ts'
 import { installThemeStyles } from './styles.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type ThemeKey } from './locales.ts'
+import {
+  ACCENT_COLOR_VARIABLE, ACCENT_FIELD, accentTokenOverrides, DEFAULT_ACCENT,
+  normalizeAccentColor, parseAccentColor,
+} from '../accent.ts'
 import {
   DEFAULT_FONT_SIZES, DEFAULT_PREFERENCE, FONT_FAMILY_FIELDS, FONT_ROLES, FONT_SIZE_SPECS,
   fontFamilyVariable, isFontSize, isThemePreference, normalizeFontFamily, sectionFontSizes,
@@ -35,9 +41,10 @@ import {
   type FontFamilies, type FontRole, type FontSizes, type ThemePreference, type ThemeSettings,
 } from '../theme-settings.ts'
 
+export type { AccentRowComponentProps, AccentRowInjected } from './AccentRow.tsx'
 export type { AppearanceRowComponentProps, AppearanceRowInjected } from './AppearanceRow.tsx'
 export type { FontSettingsGroupProps, FontSettingsInjected } from './FontSettingsGroup.tsx'
-export type { AppearanceRowState, FontRowState } from './settings-store.ts'
+export type { AccentRowState, AppearanceRowState, FontRowState } from './settings-store.ts'
 export type { ThemeKey } from './locales.ts'
 export type { FontFamilies, FontRole, FontSizes, ThemePreference, ThemeSettings } from '../theme-settings.ts'
 
@@ -117,6 +124,8 @@ export interface ThemeDefinition {
 export interface ThemeSnapshot {
   /** The persisted preference (may be `system`). */
   preference: ThemePreference
+  /** The persisted brand accent as a normalized `#rrggbb` value. */
+  accent: string
   /** Integer px font sizes by role, each within its `FONT_SIZE_SPECS` range (`text` is the conversation content size). */
   fontSizes: FontSizes
   /** Normalized user font lists by role; `''` selects the role's built-in stack. */
@@ -162,6 +171,9 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
+/** Override-layer source owned by the persisted accent setting. */
+const ACCENT_OVERRIDE_SOURCE = 'ui-theme:accent'
+
 const BUILTIN_THEMES: readonly ThemeDefinition[] = Object.freeze([
   Object.freeze({ id: 'light', colorScheme: 'light' as const, tokens: Object.freeze({}) }),
   Object.freeze({ id: 'dark', colorScheme: 'dark' as const, tokens: Object.freeze({}) }),
@@ -200,6 +212,7 @@ export class ThemeRuntime {
   private readonly host: ConfigForm<ThemeSettings>
   private themes: ThemeDefinition[] = [...BUILTIN_THEMES]
   private preference: ThemePreference
+  private accent: string = bootstrapAccent()
   private fontSizes: FontSizes = bootstrapFontSizes()
   private fontFamilies: FontFamilies = bootstrapFontFamilies()
   private revision = 0
@@ -222,6 +235,9 @@ export class ThemeRuntime {
     this.preference = bootstrapPreference()
     // Non-browser runs (node e2e booting the client tree) have no matchMedia.
     this.media = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)')
+    // Seed the accent layer before the first snapshot so the boot palette and
+    // the live theme resolve the same brand tokens without an extra publish.
+    this.overrides.set(ACCENT_OVERRIDE_SOURCE, { seq: this.overrideSeq++, tokens: accentTokenOverrides(this.accent) })
     this.snapshot = this.buildSnapshot()
     if (this.media !== undefined) {
       const media = this.media
@@ -280,6 +296,21 @@ export class ThemeRuntime {
     this.preference = id as ThemePreference
     if (isThemePreference(id)) this.write(() => this.host.set(THEME_PREFERENCE_FIELD, id))
     this.publish()
+  }
+
+  /**
+   * Change the brand accent color — the only accent write entry. The value is
+   * normalized, written through the settings scope, restacks the accent token
+   * override layer, and emits `theme/change`.
+   * @param value - `#rgb` or `#rrggbb` color; any other value throws.
+   */
+  setAccentColor(value: string): void {
+    const accent = parseAccentColor(value)
+    if (accent === undefined) throw new Error(`accent "${value}" is not a hexadecimal color`)
+    if (this.accent === accent) return
+    this.accent = accent
+    this.write(() => this.host.set(ACCENT_FIELD, accent))
+    this.overrideTokens(ACCENT_OVERRIDE_SOURCE, accentTokenOverrides(accent))
   }
 
   /**
@@ -350,12 +381,18 @@ export class ThemeRuntime {
     if (section === undefined) return
     const fontFamilies = durableFontFamilies(section)
     const fontSizes = sectionFontSizes(section)
+    const accent = normalizeAccentColor(section.accentColor ?? DEFAULT_ACCENT)
+    const accentChanged = accent !== this.accent
     if (this.preference === section.preference
+      && !accentChanged
       && FONT_ROLES.every(role => this.fontSizes[role] === fontSizes[role] && this.fontFamilies[role] === fontFamilies[role])) return
     this.preference = section.preference
+    this.accent = accent
     this.fontSizes = fontSizes
     this.fontFamilies = fontFamilies
-    this.publish()
+    // A locally held accent already restacked its layer in setAccentColor.
+    if (accentChanged) this.overrideTokens(ACCENT_OVERRIDE_SOURCE, accentTokenOverrides(accent))
+    else this.publish()
   }
 
   /**
@@ -424,6 +461,7 @@ export class ThemeRuntime {
     if (active === undefined) throw new Error(`theme registry lost "${resolvedId}"`)
     return Object.freeze({
       preference: this.preference,
+      accent: this.accent,
       fontSizes: this.fontSizes,
       fontFamilies: this.fontFamilies,
       active: this.composeActive(active),
@@ -454,6 +492,17 @@ export class ThemeRuntime {
     this.snapshot = this.buildSnapshot()
     this.ctx.emit('theme/change', this.snapshot)
   }
+}
+
+/**
+ * Read the accent the Host boot script wrote before any plugin ran, so the
+ * initial snapshot and its token layer match first paint. Documentless runs,
+ * mounts without the boot script, and unreadable values use the default.
+ */
+function bootstrapAccent(): string {
+  /* v8 ignore next -- documentless client compositions have no boot injection */
+  if (typeof document === 'undefined') return DEFAULT_ACCENT
+  return normalizeAccentColor(document.body.style.getPropertyValue(ACCENT_COLOR_VARIABLE))
 }
 
 /** Preserve the Host boot palette while the settings scope is loading. */
@@ -613,10 +662,10 @@ export const inject = ['slots', 'locale', 'remote', 'configForms']
 
 /**
  * Client plugin body: publish the `useTheme` standard prop, provide the theme
- * service, and register the feature-owned Appearance and font settings rows
- * into the General section's item slot (a feature owns its settings surface).
- * Desktop font-size shortcuts share all three font-size settings when the
- * keyboard service is available.
+ * service, and register the feature-owned Appearance, accent, and font
+ * settings rows into the General section's item slot (a feature owns its
+ * settings surface). Desktop font-size shortcuts share all three font-size
+ * settings when the keyboard service is available.
  * @param ctx - client cordis context.
  */
 export function apply(ctx: ClientContext): void {
@@ -638,10 +687,13 @@ export function apply(ctx: ClientContext): void {
 
   const store = createAppearanceRowStore()
   let bound: BoundActions<typeof store> | undefined
+  const accentStore = createAccentRowStore()
+  let accentBound: BoundActions<typeof accentStore> | undefined
   const fontStore = createFontRowStore()
   let fontBound: BoundActions<typeof fontStore> | undefined
   const sync = (snapshot: ThemeSnapshot): void => {
     bound?.sync(snapshot.preference, snapshot.revision)
+    accentBound?.sync(snapshot.accent, snapshot.revision)
     fontBound?.sync(snapshot.fontSizes, snapshot.fontFamilies, snapshot.revision)
   }
   ctx.on('theme/change', sync)
@@ -665,8 +717,23 @@ export function apply(ctx: ClientContext): void {
 
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item',
-    id: 'font-size',
+    id: 'accent',
     order: 11,
+    store: accentStore,
+    locale: SETTINGS_NS,
+    inject: (actions: BoundActions<typeof accentStore>): AccentRowInjected => {
+      accentBound = actions
+      sync(theme.getTheme())
+      return {
+        setAccentColor: (value) => { theme.setAccentColor(value) },
+      }
+    },
+  }, AccentRow))
+
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item',
+    id: 'font-size',
+    order: 12,
     store: fontStore,
     locale: SETTINGS_NS,
     inject: (actions: BoundActions<typeof fontStore>): FontSettingsInjected => {

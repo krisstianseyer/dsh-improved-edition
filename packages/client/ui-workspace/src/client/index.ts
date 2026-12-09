@@ -25,7 +25,7 @@ import type { WorkspaceNavigationConfig } from '../types.ts'
 import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ISessions, SessionForkError } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
-  IWorkspaces, SessionActivity, WorkspaceArchiveError, WorkspaceId, WorkspaceSnapshot,
+  IOrganization, IWorkspaces, OrganizationState, SessionActivity, WorkspaceArchiveError, WorkspaceId, WorkspaceSnapshot,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -117,6 +117,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface GlobalStandardProps {
     /** Selector hook over the pure Workspace Controller snapshot. */
     useWorkspaces: SnapshotSelectorHook<WorkspaceSnapshot>
+    /** Selector hook over the durable Projects, folders, and glyph state. */
+    useOrganization?: SnapshotSelectorHook<OrganizationState>
     /** Whether the current Peer may call `action` on one Workspace resource. */
     useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean
   }
@@ -163,6 +165,7 @@ export const inject = ['contextMenus',
 export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConfig>): void {
   const sessions = ctx.get('sessions') as ISessions
   const workspaces = ctx.get('workspaces') as IWorkspaces
+  const organization: IOrganization | undefined = ctx.get('organization')
   // One viewing-store instance, created here as ui-layout does for its layout
   // store: the browser declares the handle, and the UiWorkspace service writes
   // view order through the same instance the renderer hands the browser.
@@ -176,7 +179,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify, config.recentViewLimit,
   )
   ctx.slots.provideRoot({
-    hooks: { workspaces: workspaces.list },
+    hooks: {
+      workspaces: workspaces.list,
+      ...(organization === undefined ? {} : { organization: organization.state }),
+    },
     keyedHooks: {
       workspaceAccess: (workspaceId, action) => action === undefined
         ? undefined
@@ -407,6 +413,16 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     requestAddWorkspace: shortcutControls.add,
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
+    createFolder: async (workspaceId, title, parentId) => {
+      await organization?.createFolder({
+        workspaceId,
+        title,
+        ...(parentId === undefined ? {} : { parentId }),
+      })
+    },
+    fileSession: async (workspaceId, sessionId, folderId) => {
+      await organization?.placeSession(workspaceId, sessionId, folderId)
+    },
     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
   })

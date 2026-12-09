@@ -27,6 +27,12 @@ export const zh = {
   'fontFamily.terminal.description': '用于侧栏终端。多个字体用逗号分隔，留空使用默认字体',
   'fontFamily.placeholder': '默认',
   'fontSize.more': '更多字体设置',
+  'accent.title': '强调色',
+  'accent.description': '用于按钮、链接和选中状态',
+  'accent.preset': '使用强调色 {color}',
+  'accent.customLabel': '自定义强调色',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': '请输入十六进制颜色，例如 #4176E6',
 } satisfies Record<string, string>
 
 /** The settings.theme namespace key union. */
@@ -59,6 +65,12 @@ export const en = {
   'fontFamily.terminal.description': 'Used for the sidebar terminal. Separate fonts with commas; leave empty for the default',
   'fontFamily.placeholder': 'Default',
   'fontSize.more': 'More font settings',
+  'accent.title': 'Accent color',
+  'accent.description': 'Used for buttons, links, and selected states',
+  'accent.preset': 'Use accent color {color}',
+  'accent.customLabel': 'Custom accent color',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': 'Enter a hexadecimal color such as #4176E6',
 } satisfies Record<ThemeKey, string>
 
 /** Japanese copy, checked against the English keys. */
@@ -88,6 +100,12 @@ export const ja = {
   'fontFamily.terminal.description': 'サイドバーのターミナルに使用します。フォントはカンマで区切ります。空欄の場合はデフォルトを使用',
   'fontFamily.placeholder': 'デフォルト',
   'fontSize.more': 'その他のフォント設定',
+  'accent.title': 'アクセントカラー',
+  'accent.description': 'ボタン、リンク、選択状態に使用します',
+  'accent.preset': 'アクセントカラー {color} を使用',
+  'accent.customLabel': 'カスタムアクセントカラー',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': '#4176E6 のような16進数の色を入力してください',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -117,6 +135,12 @@ export const es = {
   'fontFamily.terminal.description': 'Se utiliza para el terminal de la barra lateral. Separe las fuentes con comas; dejar vacío por defecto',
   'fontFamily.placeholder': 'Predeterminado',
   'fontSize.more': 'Más configuraciones de fuente',
+  'accent.title': 'Color de acento',
+  'accent.description': 'Se usa en botones, enlaces y estados seleccionados',
+  'accent.preset': 'Usar el color de acento {color}',
+  'accent.customLabel': 'Color de acento personalizado',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': 'Introduce un color hexadecimal como #4176E6',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -146,6 +170,12 @@ export const fr = {
   'fontFamily.terminal.description': 'Utilisé pour le terminal de la barre latérale. Séparez les polices par des virgules ; laisser vide pour la valeur par défaut',
   'fontFamily.placeholder': 'Par défaut',
   'fontSize.more': 'Plus de paramètres de police',
+  'accent.title': "Couleur d'accentuation",
+  'accent.description': 'Utilisée pour les boutons, les liens et les états sélectionnés',
+  'accent.preset': "Utiliser la couleur d'accentuation {color}",
+  'accent.customLabel': "Couleur d'accentuation personnalisée",
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': 'Saisissez une couleur hexadécimale telle que #4176E6',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -175,6 +205,12 @@ export const de = {
   'fontFamily.terminal.description': 'Wird für das Sidebar-Terminal verwendet. Trennen Sie Schriftarten durch Kommas. Für die Standardeinstellung leer lassen',
   'fontFamily.placeholder': 'Standard',
   'fontSize.more': 'Weitere Schriftarteinstellungen',
+  'accent.title': 'Akzentfarbe',
+  'accent.description': 'Wird für Schaltflächen, Links und ausgewählte Zustände verwendet',
+  'accent.preset': 'Akzentfarbe {color} verwenden',
+  'accent.customLabel': 'Benutzerdefinierte Akzentfarbe',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': 'Gib eine hexadezimale Farbe wie #4176E6 ein',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -204,6 +240,12 @@ export const ru = {
   'fontFamily.terminal.description': 'Используется для терминала боковой панели. Разделяйте шрифты запятыми; оставьте пустым по умолчанию',
   'fontFamily.placeholder': 'По умолчанию',
   'fontSize.more': 'Дополнительные настройки шрифта',
+  'accent.title': 'Акцентный цвет',
+  'accent.description': 'Используется для кнопок, ссылок и выбранных состояний',
+  'accent.preset': 'Использовать акцентный цвет {color}',
+  'accent.customLabel': 'Пользовательский акцентный цвет',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': 'Введите шестнадцатеричный цвет, например #4176E6',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -233,4 +275,10 @@ export const pt = {
   'fontFamily.terminal.description': 'Usado para o terminal da barra lateral. Separe as fontes com vírgulas; deixe em branco para o padrão',
   'fontFamily.placeholder': 'Padrão',
   'fontSize.more': 'Mais configurações de fonte',
+  'accent.title': 'Cor de destaque',
+  'accent.description': 'Usada em botões, links e estados selecionados',
+  'accent.preset': 'Usar a cor de destaque {color}',
+  'accent.customLabel': 'Cor de destaque personalizada',
+  'accent.customPlaceholder': '#RRGGBB',
+  'accent.invalid': 'Introduza uma cor hexadecimal como #4176E6',
 } satisfies Record<keyof typeof en, string>
