@@ -1,15 +1,30 @@
 /** Host Workspace Remote owner: explicit commands and reconnect-safe state. */
 
-import { Context } from '@deepseek-ai/cordis'
+import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceCommands } from './commands.ts'
 import { DirectoryPickerController } from './directory-picker.ts'
 import { WorkspaceFeed, workspaceView } from './feed.ts'
+import { OrganizationFeed } from './organization/feed.ts'
+import { OrganizationStore, OrganizationStoreError } from './organization/store.ts'
 import { defaultWorkspaceDirectory, validateDocumentsDirectory } from './default-directory.ts'
 import type {
+  FolderCreateRequest,
+  FolderDeleteRequest,
+  FolderMoveRequest,
+  FolderRenameRequest,
+  OrganizationGlyphRequest,
+  OrganizationSnapshot,
+  ProjectCreateRequest,
+  ProjectMoveRequest,
+  ProjectRenameRequest,
+  ProjectTargetRequest,
+  SessionPlacementRequest,
+  WorkspaceAssignProjectRequest,
   WorkspaceArchiveSessionRequest,
   WorkspaceArchiveValue,
   WorkspaceArchiveAllSessionsRequest,
@@ -55,7 +70,7 @@ declare module '@deepseek-ai/cordis' {
 
 /** Host service backing the generated `ctx.remote.workspace` namespace. */
 export class WorkspaceController extends TypertRemoteService {
-  static inject = ['remoteAccess', 'typert', 'workspaceRegistry']
+  static inject = ['remoteAccess', 'typert', 'workspaceRegistry', 'storageDomain']
 
   static Config: z<Config, ResolvedConfig> = z.object({
     documentsDirectory: z.string(),
@@ -65,6 +80,8 @@ export class WorkspaceController extends TypertRemoteService {
   private readonly config: ResolvedConfig
   private readonly commands: WorkspaceCommands
   private readonly feed: WorkspaceFeed
+  private organizationStore?: OrganizationStore
+  private organizationFeed?: OrganizationFeed
 
   /**
    * @param ctx - Host context containing the Workspace registry.
@@ -82,6 +99,14 @@ export class WorkspaceController extends TypertRemoteService {
     // stays pending until a picking backend is composed, so a host without one
     // registers no picking namespace instead of answering an unservable verb.
     ctx.plugin(DirectoryPickerController)
+  }
+
+  /** Open the organization domain and start its feed before Remote calls are served. */
+  protected async [Service.init](): Promise<void> {
+    const store = await OrganizationStore.open(this.ctx)
+    this.ctx.effect(() => () => store.close(), 'workspace-controller.organizationClose')
+    this.organizationStore = store
+    this.organizationFeed = new OrganizationFeed(this.ctx, store)
   }
 
   /**
@@ -274,6 +299,213 @@ export class WorkspaceController extends TypertRemoteService {
       }
     }
   }
+
+  /**
+   * Read the complete organization projection.
+   * @returns Projects, Workspace folders, and node metadata.
+   */
+  @Remote('organizationSnapshot')
+  async organizationSnapshot(): Promise<OrganizationSnapshot> {
+    return this.requireOrganizationFeed().baseline()
+  }
+
+  /**
+   * Stream the complete organization projection, starting with one baseline.
+   * @param signal - generation cancellation.
+   * @returns whole snapshots in commit order.
+   */
+  @Remote({ mode: 'stream' })
+  async *followOrganization(signal: AbortSignal): AsyncIterable<OrganizationSnapshot> {
+    yield* this.requireOrganizationFeed().follow(signal)
+  }
+
+  /**
+   * Create one Project.
+   * @param request - title, optional parent, optional order anchor.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('createProject')
+  createProject(request: ProjectCreateRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().createProject(request.title, request.parentId, request.beforeProjectId))
+  }
+
+  /**
+   * Rename one Project.
+   * @param request - Project identity and new title.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('renameProject')
+  renameProject(request: ProjectRenameRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().renameProject(request.projectId, request.title))
+  }
+
+  /**
+   * Reparent or reorder one Project.
+   * @param request - Project identity, optional new parent, optional anchor.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('moveProject')
+  moveProject(request: ProjectMoveRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().moveProject(request.projectId, request.parentId, request.beforeProjectId))
+  }
+
+  /**
+   * Delete one Project and its descendant Projects; grouped Workspaces become
+   * ungrouped. Session logs and Workspace registrations are kept.
+   * @param request - Project to delete.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('deleteProject')
+  deleteProject(request: ProjectTargetRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().deleteProject(request.projectId))
+  }
+
+  /**
+   * Group or ungroup one Workspace under a Project.
+   * @param request - Workspace identity and optional target Project.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('assignWorkspaceProject')
+  assignWorkspaceProject(request: WorkspaceAssignProjectRequest): Promise<OrganizationSnapshot> {
+    this.requireWorkspaceRecord(request.workspaceId)
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().assignWorkspace(request.workspaceId, request.projectId))
+  }
+
+  /**
+   * Create one folder inside a Workspace.
+   * @param request - owning Workspace, title, optional parent and anchor.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('createFolder')
+  createFolder(request: FolderCreateRequest): Promise<OrganizationSnapshot> {
+    this.requireWorkspaceRecord(request.workspaceId)
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().createFolder(
+        request.workspaceId, request.title, request.parentId, request.beforeFolderId,
+      ))
+  }
+
+  /**
+   * Rename one folder.
+   * @param request - folder identity and new title.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('renameFolder')
+  renameFolder(request: FolderRenameRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().renameFolder(request.folderId, request.title))
+  }
+
+  /**
+   * Reparent or reorder one folder inside its Workspace.
+   * @param request - folder identity, optional new parent, optional anchor.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('moveFolder')
+  moveFolder(request: FolderMoveRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().moveFolder(request.folderId, request.parentId, request.beforeFolderId))
+  }
+
+  /**
+   * Delete one folder and its descendants. Their Sessions become unassigned;
+   * Session logs are kept.
+   * @param request - folder to delete.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('deleteFolder')
+  deleteFolder(request: FolderDeleteRequest): Promise<OrganizationSnapshot> {
+    if (request.deleteSessions === true) {
+      return Promise.reject(new RemoteError(
+        'organization/invalid',
+        'Folder deletion with Session logs is not available in this build',
+        { reason: 'delete-sessions-unavailable' },
+      ))
+    }
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().deleteFolder(request.folderId))
+  }
+
+  /**
+   * Place one Session into a folder of its Workspace, or at the Workspace root.
+   * @param request - Workspace, Session, and optional target folder.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('placeSession')
+  placeSession(request: SessionPlacementRequest): Promise<OrganizationSnapshot> {
+    const workspace = this.requireWorkspaceRecord(request.workspaceId)
+    if (!workspace.sessionIds.includes(request.sessionId)) {
+      return Promise.reject(new RemoteError(
+        'organization/invalid',
+        `Session '${request.sessionId}' does not belong to Workspace '${request.workspaceId}'`,
+        { reason: 'session-not-in-workspace' },
+      ))
+    }
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().placeSession(request.workspaceId, request.sessionId, request.folderId))
+  }
+
+  /**
+   * Set or clear the glyph and accent color of any organizable node.
+   * @param request - node kind and identity plus optional glyph/color changes.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('setOrganizationGlyph')
+  setOrganizationGlyph(request: OrganizationGlyphRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() => this.requireOrganizationStore().setGlyph(
+      request.kind, request.id, {
+        ...(request.glyph === undefined ? {} : { glyph: request.glyph }),
+        ...(request.color === undefined ? {} : { color: request.color }),
+      },
+    ))
+  }
+
+  private async organizationMutation(operation: () => Promise<unknown>): Promise<OrganizationSnapshot> {
+    try {
+      await operation()
+    } catch (error) {
+      throw organizationError(error)
+    }
+    return this.requireOrganizationFeed().baseline()
+  }
+
+  private requireOrganizationStore(): OrganizationStore {
+    if (this.organizationStore === undefined) throw new Error('organization store is not ready')
+    return this.organizationStore
+  }
+
+  private requireOrganizationFeed(): OrganizationFeed {
+    if (this.organizationFeed === undefined) throw new Error('organization feed is not ready')
+    return this.organizationFeed
+  }
+
+  private requireWorkspaceRecord(workspaceId: WorkspaceId): Workspace {
+    const workspace = this.ctx.workspaceRegistry.get(workspaceId)
+    if (workspace === undefined) {
+      throw new RemoteError(
+        'organization/invalid',
+        `Workspace '${workspaceId}' does not exist`,
+        { reason: 'unknown-workspace' },
+      )
+    }
+    return workspace
+  }
+}
+
+/** Map a store failure to its stable Remote error. */
+function organizationError(error: unknown): unknown {
+  if (!(error instanceof OrganizationStoreError)) return error
+  return new RemoteError(
+    'organization/invalid',
+    error.message,
+    { reason: error.code },
+    { cause: error },
+  )
 }
 
 /* v8 ignore next 3 -- closed-union backstop. */

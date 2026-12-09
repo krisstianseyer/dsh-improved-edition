@@ -6,7 +6,14 @@
  */
 
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { SessionActivity, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+
+/** Stable identity of one Project record. */
+export type ProjectId = Branded<'ProjectId'>
+
+/** Stable identity of one Workspace folder record. */
+export type FolderId = Branded<'FolderId'>
 
 export type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 export type {
@@ -70,6 +77,14 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'directory-picker/exists': { readonly path: string }
     /** The parent is not fully qualified, the name is not one segment, or creation failed. */
     'directory-picker/create-failed': { readonly path: string }
+    /** The addressed Project or folder does not exist. */
+    'organization/not-found': { readonly kind: 'project' | 'folder'; readonly id: string }
+    /** Moving a Project or folder below itself would create a cycle. */
+    'organization/cycle': { readonly id: string }
+    /** The folder or Session belongs to a different Workspace. */
+    'organization/wrong-workspace': { readonly id: string }
+    /** A title is blank, or the addressed Workspace is unknown. */
+    'organization/invalid': { readonly reason: string }
   }
 }
 
@@ -197,3 +212,130 @@ export type WorkspaceFollowIncrement =
 export type WorkspaceFollowFrame =
   | { readonly type: 'baseline'; readonly value: WorkspaceBaseline }
   | WorkspaceFollowIncrement
+
+/** One Project projected for browser consumers. */
+export interface ProjectView {
+  readonly projectId: ProjectId
+  /** Parent Project; absent for a root Project. */
+  readonly parentId?: ProjectId
+  readonly title: string
+  /** Curated glyph key. */
+  readonly glyph?: string
+  /** Accent color as `#rrggbb`. */
+  readonly color?: string
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+/** One Workspace folder projected for browser consumers. */
+export interface WorkspaceFolderView {
+  readonly folderId: FolderId
+  readonly workspaceId: WorkspaceId
+  readonly parentId?: FolderId
+  readonly title: string
+  readonly glyph?: string
+  readonly color?: string
+  /** Sessions placed in this folder, in display order. */
+  readonly sessionIds: readonly SessionId[]
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+/** Organization metadata of one Workspace. */
+export interface WorkspaceOrganizationView {
+  readonly workspaceId: WorkspaceId
+  readonly projectId?: ProjectId
+  readonly glyph?: string
+  readonly color?: string
+}
+
+/** Organization metadata of one Session. */
+export interface SessionOrganizationView {
+  readonly sessionId: SessionId
+  readonly glyph?: string
+  readonly color?: string
+}
+
+/** Complete organization state for the browser tree. */
+export interface OrganizationSnapshot {
+  readonly projects: readonly ProjectView[]
+  readonly folders: readonly WorkspaceFolderView[]
+  readonly workspaceMeta: readonly WorkspaceOrganizationView[]
+  readonly sessionMeta: readonly SessionOrganizationView[]
+}
+
+/** New Project request. */
+export interface ProjectCreateRequest {
+  readonly title: string
+  readonly parentId?: ProjectId
+  readonly beforeProjectId?: ProjectId
+}
+
+/** One Project mutation target. */
+export interface ProjectTargetRequest {
+  readonly projectId: ProjectId
+}
+
+/** Project rename request. */
+export interface ProjectRenameRequest extends ProjectTargetRequest {
+  readonly title: string
+}
+
+/** Project reparent/reorder request. */
+export interface ProjectMoveRequest extends ProjectTargetRequest {
+  readonly parentId?: ProjectId
+  readonly beforeProjectId?: ProjectId
+}
+
+/** Workspace-to-Project assignment request. */
+export interface WorkspaceAssignProjectRequest {
+  readonly workspaceId: WorkspaceId
+  readonly projectId?: ProjectId
+}
+
+/** New folder request. */
+export interface FolderCreateRequest {
+  readonly workspaceId: WorkspaceId
+  readonly title: string
+  readonly parentId?: FolderId
+  readonly beforeFolderId?: FolderId
+}
+
+/** One folder mutation target. */
+export interface FolderTargetRequest {
+  readonly folderId: FolderId
+}
+
+/** Folder rename request. */
+export interface FolderRenameRequest extends FolderTargetRequest {
+  readonly title: string
+}
+
+/** Folder reparent/reorder request. */
+export interface FolderMoveRequest extends FolderTargetRequest {
+  readonly parentId?: FolderId
+  readonly beforeFolderId?: FolderId
+}
+
+/** Folder deletion request. */
+export interface FolderDeleteRequest extends FolderTargetRequest {
+  /** Delete the Sessions held by the folder and its descendants; false keeps their logs. */
+  readonly deleteSessions?: boolean
+}
+
+/** Session placement request inside one Workspace. */
+export interface SessionPlacementRequest {
+  readonly workspaceId: WorkspaceId
+  readonly sessionId: SessionId
+  readonly folderId?: FolderId
+}
+
+/** Glyph and accent mutation request for any organizable node. */
+export interface OrganizationGlyphRequest {
+  readonly kind: 'project' | 'folder' | 'workspace' | 'session'
+  readonly id: string
+  /** Glyph key; `null` clears it. */
+  readonly glyph?: string | null
+  /** Accent color as `#rrggbb`; `null` clears it. */
+  readonly color?: string | null
+}

@@ -8,6 +8,7 @@
   "files": [
     "src/client/index.ts",
     "src/client/model.ts",
+    "src/client/organization.ts",
     "src/client/service.ts",
     "src/default-workspace.ts",
     "src/types.ts"
@@ -21,6 +22,7 @@
     { "path": "../../core/session-store" },
     { "path": "../../host/directory-picker" },
     { "path": "../../typert/protocol" },
+    { "path": "../../util/brand" },
     { "path": "../../workspace/workspace" }
   ]
 }

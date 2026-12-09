@@ -4,6 +4,7 @@ apps/desktop/.env.windows
 apps/desktop/.env.macos
 apps/desktop/*.p12
 node_modules/
+.tools/
 lib/
 *.tsbuildinfo
 pnpm-debug.log

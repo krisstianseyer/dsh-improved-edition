@@ -12,7 +12,11 @@
     "src/default-workspace.ts",
     "src/directory-picker.ts",
     "src/feed.ts",
-    "src/default-directory.ts"
+    "src/default-directory.ts",
+    "src/organization/types.ts",
+    "src/organization/spec.ts",
+    "src/organization/store.ts",
+    "src/organization/feed.ts"
   ],
   "references": [
     { "path": "../../util/brand" },

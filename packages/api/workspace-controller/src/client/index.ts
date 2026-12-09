@@ -10,17 +10,23 @@ import {
 import type { WorkspaceFollowFrame, WorkspaceFollowIncrement } from '../types.ts'
 import type { WorkspaceFollowSink } from './model.ts'
 import { ClientWorkspaceModel } from './model.ts'
+import { ClientOrganizationModel, OrganizationController } from './organization.ts'
 import { WorkspaceController } from './service.ts'
 
 export { ClientWorkspaceModel } from './model.ts'
 export type {
   WorkspaceFollowSink, WorkspaceListPhase, WorkspaceRemote, WorkspaceSnapshot,
 } from './model.ts'
+export { ClientOrganizationModel, OrganizationController, organizationIds } from './organization.ts'
+export type { IOrganization, OrganizationSource, OrganizationState } from './organization.ts'
 export { WorkspaceArchiveError, WorkspaceController, WorkspaceCreateError } from './service.ts'
 export type { IWorkspaces, WorkspaceSource } from './service.ts'
 export type {
-  SessionActivity, SessionActivityItem, SessionActivityKind, SessionActivityKindMap, WorkspaceId,
-  WorkspaceView,
+  FolderCreateRequest, FolderDeleteRequest, FolderId, FolderMoveRequest, FolderRenameRequest,
+  OrganizationGlyphRequest, OrganizationSnapshot, ProjectCreateRequest, ProjectId, ProjectMoveRequest,
+  ProjectRenameRequest, ProjectView, SessionOrganizationView, WorkspaceAssignProjectRequest,
+  WorkspaceFolderView, WorkspaceOrganizationView, SessionActivity, SessionActivityItem,
+  SessionActivityKind, SessionActivityKindMap, WorkspaceId, WorkspaceView,
 } from '../types.ts'
 
 type WorkspaceBaselineFrame = Extract<WorkspaceFollowFrame, { type: 'baseline' }>
@@ -35,6 +41,8 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** React-free Client Workspace state and commands. */
     workspaces: import('./service.ts').IWorkspaces
+    /** Projects, folders, and node metadata layered over Workspaces. */
+    organization: import('./organization.ts').IOrganization
   }
 }
 
@@ -48,6 +56,8 @@ export const inject = ['remote', 'remote.workspace']
 export function apply(ctx: Context): void {
   const model = new ClientWorkspaceModel(ctx.remote.workspace)
   new WorkspaceController(ctx, model)
+  const organization = new ClientOrganizationModel(ctx.remote.workspace)
+  new OrganizationController(ctx, organization)
   const control = createWorkspaceStateStream(ctx.remote, {
     accept: model,
     carrierFailed: () => { model.handleCarrierFailure() },
@@ -58,6 +68,28 @@ export function apply(ctx: Context): void {
     () => async () => { await control.dispose() },
     'workspace-controller.client.control',
   )
+  const abort = new AbortController()
+  void followOrganization(organization, ctx, abort.signal)
+  ctx.effect(() => () => { abort.abort() }, 'workspace-controller.client.organization')
+}
+
+async function followOrganization(
+  model: ClientOrganizationModel,
+  ctx: Context,
+  signal: AbortSignal,
+): Promise<void> {
+  while (!signal.aborted) {
+    try {
+      for await (const snapshot of ctx.remote.workspace.followOrganization(signal)) {
+        model.replace(snapshot)
+      }
+    } catch (error) {
+      if (signal.aborted) return
+      model.fail(error)
+    }
+    if (signal.aborted) return
+    await new Promise<void>((resolve) => { setTimeout(resolve, 1_000) })
+  }
 }
 
 /** Domain sinks used by the Workspace state stream. */
