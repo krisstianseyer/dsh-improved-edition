@@ -71,6 +71,11 @@ import { installDesktopShortcuts } from './keyboard.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
+import { RemoteServerStore, resolveLaunchMode } from './remote-server.ts'
+import { openConnectWindow, openRemoteWindow, registerRemoteConnectScheme } from './remote-connect.ts'
+
+// Privileged schemes must be declared before the app becomes ready.
+registerRemoteConnectScheme()
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
 let focusPrimaryWindow = (): void => {}
@@ -1323,6 +1328,7 @@ async function main(): Promise<void> {
     shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
       enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
+    { label: 'Switch workspace source…', click: () => { chooseWorkspaceSource() } },
     { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
     ...process.platform === 'darwin' || process.platform === 'win32'
       ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
@@ -1362,6 +1368,27 @@ async function main(): Promise<void> {
       tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
+  }
+  // Remembered workspace source; the chooser writes it and relaunches so a
+  // switch never leaves a half-torn-down local Host beside a remote page.
+  const remoteStore = new RemoteServerStore(app.getPath('userData'))
+  const chooseWorkspaceSource = (): void => {
+    const chooser = openConnectWindow((intent) => {
+      void (async () => {
+        try {
+          if (intent.kind === 'cancel') {
+            chooser.close()
+            return
+          }
+          await remoteStore.write(intent.kind === 'local' ? { kind: 'local' } : intent)
+          app.relaunch()
+          app.quit()
+        } catch (error) {
+          console.error(error)
+          chooser.close()
+        }
+      })()
+    })
   }
   const backgroundNotice = process.platform === 'win32'
     ? new DesktopBackgroundNotice({ markerPath: join(app.getPath('userData'), 'background-close-confirmed'),
@@ -1720,6 +1747,43 @@ async function main(): Promise<void> {
       if (app.isPackaged && state.error === 'authentication-required' && !isQuitting()) queuePolicyAuthentication()
     }).catch((error: unknown) => { console.error(error) })
   }
+  // The workspace can come from this computer or from a remote DSH server.
+  // A remembered choice skips the chooser; an unset choice asks once.
+  const launchMode = resolveLaunchMode({
+    argv: process.argv.slice(app.isPackaged ? 1 : 2),
+    environment: process.env,
+    stored: await remoteStore.read(),
+  })
+  if (launchMode === undefined) {
+    const chooser = openConnectWindow((intent) => {
+      void (async () => {
+        try {
+          if (intent.kind === 'cancel') {
+            chooser.close()
+            app.quit()
+            return
+          }
+          await remoteStore.write(intent.kind === 'local' ? { kind: 'local' } : intent)
+          app.relaunch()
+          app.quit()
+        } catch (error) {
+          console.error(error)
+          chooser.close()
+          app.quit()
+        }
+      })()
+    })
+    chooser.once('closed', () => {
+      if (isQuitting()) return
+      // Closing the chooser without a choice leaves the old preference in place.
+      void remoteStore.read().then((stored) => { if (stored === undefined) app.quit() }).catch(() => undefined)
+    })
+    return
+  }
+  if (launchMode.kind === 'remote') {
+    openRemoteWindow(launchMode.url)
+    return
+  }
   automaticCheck()
   await reconcileBackend().catch(() => undefined)
   // Window lifecycle callbacks run while backend startup is pending.
@@ -1747,3 +1811,7 @@ if (ownsDesktopInstance) void app.whenReady().then(main).catch(async (error: unk
   await stopOperationReports()
   app.exit(1)
 })
+
+
+
+
