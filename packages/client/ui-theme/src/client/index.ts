@@ -21,6 +21,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { AccentRowInjected } from './AccentRow.tsx'
 import { AccentRow } from './AccentRow.tsx'
+import { installUiZoom } from './ui-zoom.ts'
 import type { AppearanceRowInjected } from './AppearanceRow.tsx'
 import { AppearanceRow } from './AppearanceRow.tsx'
 import type { FontSettingsInjected } from './FontSettingsGroup.tsx'
@@ -253,6 +254,7 @@ export class ThemeRuntime {
     ctx.effect(() => host.subscribe(() => { this.adopt() }), 'ui-theme: settings scope adoption')
     this.adopt()
     installFontSizeShortcuts(ctx, (delta) => { this.adjustFontSizes(delta) })
+    installUiZoom(ctx)
   }
 
   /**
