@@ -1,4 +1,4 @@
-import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular, IconSparkleRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular, IconSparkleRegular, IconFolderCloseRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 /**
@@ -52,6 +52,7 @@ import {
   type RenameSessionInjected, type RowToast, type RowToastInjected, type RowToastState, type SessionRenameDialogInjected,
   type DeleteSessionInjected, type SessionDeleteConfirmInjected, type SessionDeleteConfirmRequest,
   type GlyphPickerInjected, type GlyphRequest, type OrganizationNodeKind, type ProjectsManagerInjected,
+  type MoveSessionInjected, type MoveSessionRequest,
   type WorkspaceActionRequest, type SessionIdInjected, type WorkspaceBrowserInjected, type WorkspacePickerInjected,
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
@@ -62,6 +63,7 @@ import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-
 import { SessionDeleteConfirmDialog } from './session-actions/DeleteSession.tsx'
 import { GlyphPicker } from './session-actions/GlyphPicker.tsx'
 import { ProjectsManager } from './session-actions/ProjectsManager.tsx'
+import { MoveSessionDialog } from './session-actions/MoveSession.tsx'
 import { DefaultDirectoryRow } from './settings/DefaultDirectoryRow.tsx'
 import { derive } from './session-actions/derived.ts'
 import { registerSessionMenus } from './session-actions/context-menus.tsx'
@@ -237,6 +239,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const deleteRequest = createSnapshotStore<SessionDeleteConfirmRequest | null>(null)
   const glyphRequest = createSnapshotStore<GlyphRequest | null>(null)
   const projectsOpen = createSnapshotStore(false)
+  const moveRequest = createSnapshotStore<MoveSessionRequest | null>(null)
   const emptyOrganization = createSnapshotStore<OrganizationState>({
     organization: { projects: [], folders: [], workspaceMeta: [], sessionMeta: [] },
     state: 'loading',
@@ -358,6 +361,22 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       },
     }
   }
+  const requestSessionMove = (sessionId: SessionId, title: string): void => {
+    const items = workspaces.list.getSnapshot().items
+    const cwd = sessions.list.getSnapshot().byId[sessionId]?.cwd
+    const workspace = items.find(entry => entry.sessionIds.includes(sessionId))
+      ?? items.find(entry => cwd !== undefined && entry.path === cwd)
+    if (workspace === undefined) return
+    moveRequest.set({ sessionId, title, workspaceId: workspace.workspaceId })
+  }
+  const moveInjected = (): MoveSessionInjected => ({
+    hooks: { moveRequest },
+    settleMoveSession: () => { moveRequest.set(null) },
+    moveSession: async (request, folderId) => {
+      if (organization === undefined) throw new Error('organization is unavailable')
+      await organization.placeSession(request.workspaceId, request.sessionId, folderId)
+    },
+  })
   const forkInjected = (): ForkSessionInjected => ({
     forkSession: (sessionId) => {
       uiWorkspace.forkSession(sessionId, (childId) => {
@@ -407,7 +426,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   ctx.slots.inject('contextMenu.icon', function* () {
     for (const [key, Icon] of Object.entries({
       'workspace.rename': IconEditOutlineRegular, 'workspace.delete': IconTrashOutlineRegular,
-      'workspace.appearance': IconSparkleRegular,
+      'workspace.appearance': IconSparkleRegular, 'workspace.move': IconFolderCloseRegular,
       'workspace.pin': IconPinOutlineRegular, 'workspace.unpin': IconPinFillRegular,
       'workspace.archive': IconArchiveOutlineRegular, 'workspace.unarchive': IconUnarchiveOutlineRegular,
       'workspace.fork': IconBranchOutlineRegular, 'workspace.copy': IconCopyOutlineRegular,
@@ -480,7 +499,17 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     requestSessionRename,
     notifyArchivedNotOpenable: () => { notify({ kind: 'archivedNotOpenable' }) },
     renameWorkspace: async (workspaceId, title) => { await workspaces.rename(workspaceId, title) },
-    deleteWorkspace: async (workspaceId) => { await workspaces.delete(workspaceId) },
+    deleteWorkspace: async (workspaceId) => {
+      // Cascade: every Session the Workspace accounts for is deleted first, so
+      // a refused deletion leaves the Workspace and its remaining Sessions intact.
+      const owned = workspaces.list.getSnapshot().items
+        .find(item => item.workspaceId === workspaceId)?.sessionIds ?? []
+      for (const sessionId of owned) {
+        const result = await sessions.delete(sessionId)
+        if (!result.ok) throw new Error(result.error.message)
+      }
+      await workspaces.delete(workspaceId)
+    },
     insertWorkspaceBefore: async (workspaceId, beforeWorkspaceId) => {
       await workspaces.insertBefore(workspaceId, beforeWorkspaceId)
     },
@@ -552,6 +581,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     ...pinInjected(), ...archiveInjected(), ...renameInjected(), ...forkInjected(), ...sessionIdInjected(),
     requestSessionDelete: deleteInjected().requestSessionDelete,
     requestSessionGlyph,
+    requestSessionMove,
     markSession,
   })
   ctx.slots.inject('sidebar.workspaces.session.row.action', function* () {
@@ -576,6 +606,9 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     yield ctx.slots.register({
       name: 'shell.overlay', id: 'workspace.projects', locale: NS, inject: projectsInjected,
     }, ProjectsManager)
+    yield ctx.slots.register({
+      name: 'shell.overlay', id: 'workspace.move', locale: NS, inject: moveInjected,
+    }, MoveSessionDialog)
     yield ctx.slots.register({
       name: 'shell.overlay', id: 'workspace.row-toast', inject: rowToastInjected,
       children: { 'workspace.toast': { kind: 'keyed', scope: 'root' } },

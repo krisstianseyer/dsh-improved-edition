@@ -529,6 +529,34 @@ export interface GlyphPickerInjected {
   setGlyph: (request: GlyphRequest, patch: { readonly glyph?: string | null; readonly color?: string | null }) => Promise<void>
 }
 
+/** One "Move to folder" request, opened from a Session row menu. */
+export interface MoveSessionRequest {
+  readonly sessionId: SessionId
+  /** Row title named in the dialog. */
+  readonly title: string
+  /** Workspace whose folders the dialog lists. */
+  readonly workspaceId: WorkspaceId
+}
+
+/** Move dialog share: the pending request, its settlement, and the placement write. */
+export interface MoveSessionInjected {
+  hooks: {
+    /** The move dialog asked for, until it consumes or cancels it. */
+    moveRequest: HostObservable<MoveSessionRequest | null>
+  }
+  /** Consume or cancel the pending request. */
+  settleMoveSession: () => void
+  /** Place the Session in one folder, or at the Workspace root when `folderId` is absent. */
+  moveSession: (request: MoveSessionRequest, folderId?: FolderId) => Promise<void>
+}
+
+/** Props of the move dialog entry in `shell.overlay`. */
+export type MoveSessionProps =
+  PropsRuntime<'shell.overlay'>
+  & PropsLocale<'workspace'>
+  & Omit<MoveSessionInjected, 'hooks'>
+  & PropsHooks<MoveSessionInjected['hooks']>
+
 /** Delete action share: the row only raises the confirmation; the dialog entry answers it. */
 export interface DeleteSessionInjected {
   /** Ask for the permanent-deletion confirmation, naming the row's title. */

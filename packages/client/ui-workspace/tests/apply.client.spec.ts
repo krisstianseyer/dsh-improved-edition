@@ -26,6 +26,7 @@ import { PinSessionRowButton } from '../src/client/session-actions/PinSession.ts
 import { SessionDeleteConfirmDialog } from '../src/client/session-actions/DeleteSession.tsx'
 import { GlyphPicker } from '../src/client/session-actions/GlyphPicker.tsx'
 import { ProjectsManager } from '../src/client/session-actions/ProjectsManager.tsx'
+import { MoveSessionDialog } from '../src/client/session-actions/MoveSession.tsx'
 import { SessionRenameDialog } from '../src/client/session-actions/RenameSession.tsx'
 import { RowActionToast } from '../src/client/session-actions/RowActionToast.tsx'
 import type { ArchiveToastInjected, ToastDisplayInjected } from '../src/client/contract/toast.ts'
@@ -312,7 +313,7 @@ describe('ui-workspace apply', () => {
     // The row actions follow the browser's own declaration, whenever it lands.
     expect(after.slots.entries(MENU_ITEM)).toHaveLength(0)
     expect(after.slots.entries(ROW_ACTION)).toHaveLength(2)
-    expect(after.slots.entries('shell.overlay')).toHaveLength(6)
+    expect(after.slots.entries('shell.overlay')).toHaveLength(7)
   })
 
   it('declares the two Session row lists and registers the shipped actions and overlay surfaces into them', async () => {
@@ -341,6 +342,7 @@ describe('ui-workspace apply', () => {
       ['workspace.session-delete', undefined, SessionDeleteConfirmDialog, 'workspace'],
       ['workspace.glyph', undefined, GlyphPicker, 'workspace'],
       ['workspace.projects', undefined, ProjectsManager, 'workspace'],
+      ['workspace.move', undefined, MoveSessionDialog, 'workspace'],
       ['workspace.row-toast', undefined, RowActionToast, undefined],
     ])
     // Only archive notice entries share the browser's viewing store.
@@ -975,7 +977,7 @@ describe('ui-workspace apply', () => {
     await fiber.await()
     expect(b.slots.entries(MENU_ITEM)).toHaveLength(0)
     expect(b.slots.entries(ROW_ACTION)).toHaveLength(2)
-    expect(b.slots.entries('shell.overlay')).toHaveLength(6)
+    expect(b.slots.entries('shell.overlay')).toHaveLength(7)
     await fiber.dispose()
     expect(b.slots.entries('sidebar.workspaces')).toHaveLength(0)
     expect(b.slots.entries('conversation.hero.workspace')).toHaveLength(0)

@@ -33,7 +33,7 @@ function bench() {
   ctx.provide('remoteAccess', { source: (_kind: string, _id: string, action: string) => access(action) } as never)
   const actions = { pinSession: vi.fn(), unpinSession: vi.fn(), archiveSession: vi.fn(), unarchiveSession: vi.fn(),
     forkSession: vi.fn(), requestSessionRename: vi.fn(), copySessionId: vi.fn(async () => {}), markSession: vi.fn(),
-    requestSessionDelete: vi.fn(), requestSessionGlyph: vi.fn() }
+    requestSessionDelete: vi.fn(), requestSessionGlyph: vi.fn(), requestSessionMove: vi.fn() }
   const fiber = ctx.plugin({ apply: (plugin: Context) => { registerSessionMenus(plugin, actions) } })
   const target = { kind: 'session' as const, value: { sessionId: brandString<SessionId>('background'), displayTitle: 'Background' } }
   const open = () => registry.resolve(target)
@@ -51,6 +51,7 @@ it('preserves built-in order, groups, icons, command identities, and captured ac
     ['session.rename/rename', 'Rename', true, 'session.rename', undefined, undefined],
     ['session.read-state/mark', 'Mark as unread', true, 'session.toggleRead', undefined, undefined],
     ['session.fork/fork', 'Fork session', true, 'session.fork', undefined, undefined],
+    ['session.move/move', 'Move to folder…', true, undefined, undefined, undefined],
     ['session.id/copy', 'Copy Session ID', true, undefined, true, undefined],
     ['session.archive/archive', 'Archive session', true, 'session.archive', true, true],
     ['session.appearance/appearance', 'Icon & color', true, undefined, undefined, undefined],
@@ -62,6 +63,7 @@ it('preserves built-in order, groups, icons, command identities, and captured ac
   expect(b.actions.requestSessionRename).toHaveBeenCalledWith('background', 'Background')
   expect(b.actions.markSession).toHaveBeenCalledWith('background', true)
   expect(b.actions.forkSession).toHaveBeenCalledWith('background')
+  expect(b.actions.requestSessionMove).toHaveBeenCalledWith('background', 'Background')
   expect(b.actions.copySessionId).toHaveBeenCalledWith('background')
   expect(b.actions.archiveSession).toHaveBeenCalledWith('background')
   expect(b.actions.requestSessionGlyph).toHaveBeenCalledWith('background', 'Background')
@@ -91,6 +93,7 @@ it('reacts to permission and locale updates, prevents withdrawn actions, and dis
   b.access('workspace/pinSession').set(false)
   b.access('sessionStatus/mark').set(false)
   b.access('session/delete').set(false)
+  b.access('workspace/placeSession').set(false)
   expect(menu.source.getSnapshot().map(item => item.id)).toEqual(['session.id/copy'])
   menu.select('session.rename/rename')
   expect(b.actions.requestSessionRename).not.toHaveBeenCalled()
