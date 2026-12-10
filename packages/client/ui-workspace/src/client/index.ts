@@ -49,7 +49,7 @@ import {
   type SessionArchiveConfirmInjected, type SessionArchiveConfirmRequest,
   type RenameSessionInjected, type RowToast, type RowToastInjected, type RowToastState, type SessionRenameDialogInjected,
   type DeleteSessionInjected, type SessionDeleteConfirmInjected, type SessionDeleteConfirmRequest,
-  type GlyphPickerInjected, type GlyphRequest, type OrganizationNodeKind,
+  type GlyphPickerInjected, type GlyphRequest, type OrganizationNodeKind, type ProjectsManagerInjected,
   type WorkspaceActionRequest, type SessionIdInjected, type WorkspaceBrowserInjected, type WorkspacePickerInjected,
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
@@ -59,6 +59,7 @@ import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
 import { SessionDeleteConfirmDialog } from './session-actions/DeleteSession.tsx'
 import { GlyphPicker } from './session-actions/GlyphPicker.tsx'
+import { ProjectsManager } from './session-actions/ProjectsManager.tsx'
 import { derive } from './session-actions/derived.ts'
 import { registerSessionMenus } from './session-actions/context-menus.tsx'
 import { PinSessionRowButton } from './session-actions/PinSession.tsx'
@@ -232,6 +233,12 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const archiveRequest = createSnapshotStore<SessionArchiveConfirmRequest | null>(null)
   const deleteRequest = createSnapshotStore<SessionDeleteConfirmRequest | null>(null)
   const glyphRequest = createSnapshotStore<GlyphRequest | null>(null)
+  const projectsOpen = createSnapshotStore(false)
+  const emptyOrganization = createSnapshotStore<OrganizationState>({
+    organization: { projects: [], folders: [], workspaceMeta: [], sessionMeta: [] },
+    state: 'loading',
+    error: null,
+  })
   const requestSessionRename = shortcutControls.rename
   const unarchiveSession = (sessionId: SessionId): void => {
     uiWorkspace.unarchiveSession(sessionId).catch((reason: unknown) => {
@@ -328,6 +335,26 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       await organization.setGlyph({ kind: request.kind, id: request.id, ...patch })
     },
   })
+  const projectsInjected = (): ProjectsManagerInjected => {
+    const requireOrganization = (): IOrganization => {
+      if (organization === undefined) throw new Error('organization is unavailable')
+      return organization
+    }
+    return {
+      hooks: {
+        projectsOpen,
+        organization: organization?.state ?? emptyOrganization,
+      },
+      closeProjects: () => { projectsOpen.set(false) },
+      createProject: title => requireOrganization().createProject({ title }),
+      renameProject: (projectId, title) => requireOrganization().renameProject({ projectId, title }),
+      deleteProject: projectId => requireOrganization().deleteProject(projectId),
+      assignWorkspace: (workspaceId, projectId) => requireOrganization().assignWorkspaceProject(workspaceId, projectId),
+      customizeProject: (project) => {
+        openGlyph('project', project.projectId, project.title, project.glyph, project.color)
+      },
+    }
+  }
   const forkInjected = (): ForkSessionInjected => ({
     forkSession: (sessionId) => {
       uiWorkspace.forkSession(sessionId, (childId) => {
@@ -458,6 +485,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     createWorkspace: input => workspaces.create(input),
     requestSearch: shortcutControls.search,
     requestAddWorkspace: shortcutControls.add,
+    openProjects: () => { projectsOpen.set(true) },
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
     createFolder: async (workspaceId, title, parentId) => {
@@ -527,6 +555,9 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     yield ctx.slots.register({
       name: 'shell.overlay', id: 'workspace.glyph', locale: NS, inject: glyphInjected,
     }, GlyphPicker)
+    yield ctx.slots.register({
+      name: 'shell.overlay', id: 'workspace.projects', locale: NS, inject: projectsInjected,
+    }, ProjectsManager)
     yield ctx.slots.register({
       name: 'shell.overlay', id: 'workspace.row-toast', inject: rowToastInjected,
       children: { 'workspace.toast': { kind: 'keyed', scope: 'root' } },

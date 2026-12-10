@@ -50,7 +50,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
 import type {
-  FolderId, SessionActivity, WorkspaceFolderView, WorkspaceId, WorkspaceView,
+  FolderId, OrganizationState, ProjectId, ProjectView, SessionActivity, WorkspaceFolderView, WorkspaceId, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -299,6 +299,8 @@ export type WorkspaceBrowserInjected = {
   requestSearch: () => void
   /** Request the existing directory picker. */
   requestAddWorkspace: () => void
+  /** Open the Projects manager dialog. */
+  openProjects: () => void
   /** Consume the directory-picker opening request. */
   closeAddWorkspace: () => void
   /** Publish directory interaction occupancy for command availability. */
@@ -476,6 +478,28 @@ export interface RenameSessionInjected {
   requestSessionRename: (sessionId: SessionId, currentTitle: string) => void
 }
 
+/** Projects manager share: the open request, workspace/project data, and project commands. */
+export interface ProjectsManagerInjected {
+  hooks: {
+    /** Whether the manager dialog is open. */
+    projectsOpen: HostObservable<boolean>
+    /** Complete Projects, folders, and node metadata. */
+    organization: HostObservable<OrganizationState>
+  }
+  /** Close the manager. */
+  closeProjects: () => void
+  /** Create a root Project. */
+  createProject: (title: string) => Promise<void>
+  /** Rename one Project. */
+  renameProject: (projectId: ProjectId, title: string) => Promise<void>
+  /** Delete one Project; its Workspaces become ungrouped. */
+  deleteProject: (projectId: ProjectId) => Promise<void>
+  /** Group a Workspace under one Project, or ungroup it when `projectId` is absent. */
+  assignWorkspace: (workspaceId: WorkspaceId, projectId?: ProjectId) => Promise<void>
+  /** Open the glyph editor for one Project. */
+  customizeProject: (project: ProjectView) => void
+}
+
 /** Organization node kinds that carry a curated glyph and accent color. */
 export type OrganizationNodeKind = 'project' | 'folder' | 'workspace' | 'session'
 
@@ -588,6 +612,13 @@ export type SessionArchiveConfirmProps =
   & PropsLocale<'workspace'>
   & Omit<SessionArchiveConfirmInjected, 'hooks'>
   & PropsHooks<SessionArchiveConfirmInjected['hooks']>
+
+/** Props of the Projects manager entry in `shell.overlay`. */
+export type ProjectsManagerProps =
+  PropsRuntime<'shell.overlay'>
+  & PropsLocale<'workspace'>
+  & Omit<ProjectsManagerInjected, 'hooks'>
+  & PropsHooks<ProjectsManagerInjected['hooks']>
 
 /** Props of the glyph editor entry in `shell.overlay`. */
 export type GlyphPickerProps =

@@ -156,13 +156,16 @@ function useNativeDragAcceptance(active: boolean): void {
 }
 
 /** Grouping, ordering, and archived-filter menu; own open state so it resets with the wide chrome. */
-function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, t }: {
+function ViewOptionsMenu({
+  groupBy, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, onManageProjects, t,
+}: {
   groupBy: SessionGroupBy
   orderBy: SessionOrderBy
   archivedFilter: ArchivedFilter
   onGroupPick: (mode: SessionGroupBy) => void
   onOrderPick: (mode: SessionOrderBy) => void
   onArchivedFilterPick: (filter: ArchivedFilter) => void
+  onManageProjects: () => void
   t: WorkspaceBrowserProps['t']
 }) {
   const [open, setOpen] = useState(false)
@@ -173,8 +176,9 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
     else if (id === 'hide-archived') onArchivedFilterPick('default')
     else if (id === 'show-archived') onArchivedFilterPick('show')
     else if (id === 'only-archived') onArchivedFilterPick('only')
+    else if (id === 'manage-projects') onManageProjects()
     setOpen(false)
-  }, [onArchivedFilterPick, onGroupPick, onOrderPick])
+  }, [onArchivedFilterPick, onGroupPick, onManageProjects, onOrderPick])
   return (
     <Menu
       open={open}
@@ -193,6 +197,8 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
         { id: 'hide-archived', label: t('viewOptions.hideArchived'), icon: <IconArchiveOffOutlineRegular /> },
         { id: 'show-archived', label: t('viewOptions.showArchived'), icon: <IconQueueOutlineRegular /> },
         { id: 'only-archived', label: t('viewOptions.onlyArchived'), icon: <IconArchiveCheckOutlineRegular /> },
+        { type: 'separator' as const, id: 'projects-separator' },
+        { id: 'manage-projects', label: t('projects.title'), icon: <IconFolderCloseRegular /> },
       ]}
       selectedIds={[
         groupBy,
@@ -1105,6 +1111,7 @@ export function WorkspaceBrowser({
   useWorkspaceShortcuts,
   requestSearch,
   requestAddWorkspace,
+  openProjects,
   closeAddWorkspace,
   setDirectoryBusy,
   renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu,
@@ -1528,6 +1535,7 @@ export function WorkspaceBrowser({
               onGroupPick={actions.setGroupBy}
               onOrderPick={pickOrder}
               onArchivedFilterPick={actions.setArchivedFilter}
+              onManageProjects={openProjects}
               t={t}
             />
           )}
