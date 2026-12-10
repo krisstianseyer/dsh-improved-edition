@@ -1159,6 +1159,8 @@ export function WorkspaceBrowser({
   const archivedFilter = useStore(s => s.archivedFilter ?? 'default')
   const quickFilter = useStore(s => s.quickFilter ?? 'all')
   const savedViews = useStore(s => s.savedViews ?? EMPTY_SAVED_VIEWS)
+  // The remembered override wins over the Settings default; both may be absent.
+  const startDirectory = useStore(s => s.lastDirectory ?? s.defaultDirectory)
   const filterStatuses = useSessionStatus(s => s)
   // A quick filter narrows the same list every body derives from: matching
   // Sessions keep their Workspace/folder placement, others disappear.
@@ -1563,6 +1565,7 @@ export function WorkspaceBrowser({
         <WorkspacePickFlow
           t={t}
           open={wsPickerOpen}
+          {...(startDirectory === undefined ? {} : { initialPath: startDirectory })}
           anchorRef={wsPlusRef}
           useWorkspaces={useWorkspaces}
           createWorkspace={createWorkspace}

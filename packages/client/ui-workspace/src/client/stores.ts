@@ -41,6 +41,10 @@ type WorkspaceViewState = {
   quickFilter?: SessionQuickFilter
   /** Named filter combinations the user saved. */
   savedViews?: SavedWorkspaceView[]
+  /** Directory the New Workspace dialog starts at when no override is remembered. */
+  defaultDirectory?: string
+  /** Directory chosen the last time a Workspace was added. */
+  lastDirectory?: string
 }
 
 type SessionOrderSource = {
@@ -90,6 +94,8 @@ type WorkspaceViewActions = {
   saveView: (draft: WorkspaceViewState, view: SavedWorkspaceView) => void
   applyView: (draft: WorkspaceViewState, view: SavedWorkspaceView) => void
   deleteView: (draft: WorkspaceViewState, id: string) => void
+  setDefaultDirectory: (draft: WorkspaceViewState, path: string | undefined) => void
+  setLastDirectory: (draft: WorkspaceViewState, path: string | undefined) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -173,6 +179,14 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       },
       deleteView: (d, id) => {
         d.savedViews = (d.savedViews ?? []).filter(saved => saved.id !== id)
+      },
+      setDefaultDirectory: (d, path) => {
+        if (path === undefined || path === '') delete d.defaultDirectory
+        else d.defaultDirectory = path
+      },
+      setLastDirectory: (d, path) => {
+        if (path === undefined || path === '') delete d.lastDirectory
+        else d.lastDirectory = path
       },
     },
   })

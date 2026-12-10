@@ -81,6 +81,7 @@ function createOf(directory: DirectoryBrowserCreate['directory'], t: TranslateNS
 export function BrowseDirectoryFlow(props: BrowseDirectoryFlowProps): ReactElement {
   return createElement(DirectoryBrowser, {
     open: props.open,
+    ...(props.initialPath === undefined ? {} : { initialPath: props.initialPath }),
     busy: props.busy,
     listDirectory: props.listDirectory,
     create: createOf(props.createDirectory, props.t),

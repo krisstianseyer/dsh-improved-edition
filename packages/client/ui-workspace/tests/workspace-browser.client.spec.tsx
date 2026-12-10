@@ -2011,6 +2011,28 @@ describe('WorkspaceBrowser', () => {
     }
   })
 
+  it('starts the add-workspace flow at the remembered directory', () => {
+    const owners: DirectoryFlowOwnerProps[] = []
+    const b = mount({
+      wide: false,
+      renderSlot: (name: string, owner: object) => {
+        if (name !== 'sidebar.workspaces.directoryFlow') return null
+        const flow = owner as DirectoryFlowOwnerProps
+        owners.push(flow)
+        return flow.open ? <div data-testid="directory-flow" /> : null
+      },
+    })
+    act(() => { b.store.actions.setLastDirectory('/remembered/project') })
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    expect(owners.at(-1)?.initialPath).toBe('/remembered/project')
+
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    act(() => { b.store.actions.setLastDirectory(undefined) })
+    act(() => { b.store.actions.setDefaultDirectory('/settings/default') })
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    expect(owners.at(-1)?.initialPath).toBe('/settings/default')
+  })
+
   it('preserves the add button and its open directory flow across rail layout changes', () => {
     const b = mount({ wide: false })
     const add = screen.getByRole('button', { name: '添加工作区' })

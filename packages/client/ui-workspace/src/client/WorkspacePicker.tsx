@@ -33,6 +33,8 @@ export interface WorkspacePickFlowProps {
   t: WorkspacePickerProps['t']
   /** Popover visibility (anchor button toggle state, owner-local). */
   open: boolean
+  /** Directory the add-workspace interaction lists first. */
+  initialPath?: string | undefined
   /** The anchor button element — the popover's placement anchor. */
   anchorRef?: RefObject<HTMLElement | null> | undefined
   /** Selector hook over the workspace list (framework standard hook). */
@@ -65,6 +67,7 @@ export interface WorkspacePickFlowProps {
 export function WorkspacePickFlow({
   t,
   open,
+  initialPath,
   anchorRef,
   useWorkspaces,
   createWorkspace,
@@ -196,6 +199,7 @@ export function WorkspacePickFlow({
   /** Owner side of the flow conversation: adopt keeps the flow open (busy) until the Host answers. */
   const flowOwner: DirectoryFlowOwnerProps = {
     open: flowOpen,
+    ...(initialPath === undefined ? {} : { initialPath }),
     busy: pickingFolder,
     onPicked: (path) => {
       setPickingFolder(true)

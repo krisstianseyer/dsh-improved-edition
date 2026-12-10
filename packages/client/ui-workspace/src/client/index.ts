@@ -40,6 +40,8 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+// Type-only: declares the `settings.general.item` slot this package contributes a row to.
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 // Type-only: pulls the Session root standard-hook merge.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 // Type-only: pulls the useSessionStatus root standard-hook merge.
@@ -60,6 +62,7 @@ import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-
 import { SessionDeleteConfirmDialog } from './session-actions/DeleteSession.tsx'
 import { GlyphPicker } from './session-actions/GlyphPicker.tsx'
 import { ProjectsManager } from './session-actions/ProjectsManager.tsx'
+import { DefaultDirectoryRow } from './settings/DefaultDirectoryRow.tsx'
 import { derive } from './session-actions/derived.ts'
 import { registerSessionMenus } from './session-actions/context-menus.tsx'
 import { PinSessionRowButton } from './session-actions/PinSession.tsx'
@@ -482,7 +485,11 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       await workspaces.insertBefore(workspaceId, beforeWorkspaceId)
     },
     unarchiveSession: async (sessionId) => { await uiWorkspace.unarchiveSession(sessionId) },
-    createWorkspace: input => workspaces.create(input),
+    createWorkspace: async (input) => {
+      const created = await workspaces.create(input)
+      viewInstance.actions.setLastDirectory(input.path)
+      return created
+    },
     requestSearch: shortcutControls.search,
     requestAddWorkspace: shortcutControls.add,
     openProjects: () => { projectsOpen.set(true) },
@@ -503,7 +510,11 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
-    createWorkspace: input => workspaces.create(input),
+    createWorkspace: async (input) => {
+      const created = await workspaces.create(input)
+      viewInstance.actions.setLastDirectory(input.path)
+      return created
+    },
     hooks: { directoryFlow },
   })
   // Each registration declares its owned children in the same call; slot
@@ -524,6 +535,13 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     },
     WorkspaceBrowser,
   ))
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item',
+    id: 'workspace-default-directory',
+    order: 13,
+    store: viewStore,
+    locale: NS,
+  }, DefaultDirectoryRow))
   ctx.slots.inject('contextMenu.content', () => ctx.slots.register({
     name: 'contextMenu.content', key: 'session',
     children: { 'sidebar.workspaces.session.menu.item': {
