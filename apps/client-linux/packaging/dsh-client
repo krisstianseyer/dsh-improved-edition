@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launch the DeepSeek Harness desktop client from the installed Electron runtime.
+# --no-sandbox: the packaged chrome-sandbox helper is not setuid in this package.
+exec /opt/dsh-client/electron /opt/dsh-client/resources/app --no-sandbox "$@"

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Drop the removed entry and icon from the desktop database and icon cache.
+# Both tools are optional on minimal systems, so missing commands are not removal failures.
+update-desktop-database -q || true
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true

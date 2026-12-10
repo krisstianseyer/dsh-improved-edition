@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The APK version follows the repository version in the root package.json; -PdshVersion overrides it.
+def dshVersion = project.hasProperty('dshVersion')
+        ? project.property('dshVersion').toString()
+        : new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version
+def numericParts = dshVersion.split('[.-]').findAll { it ==~ /\d+/ }.collect { it as int }
+def dshVersionCode = numericParts.size() >= 3
+        ? numericParts[0] * 10000 + numericParts[1] * 100 + numericParts[2]
+        : 1
+
+android {
+    namespace 'com.krisstianseyer.dshclient'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.krisstianseyer.dshclient'
+        minSdk 26
+        targetSdk 34
+        versionCode dshVersionCode
+        versionName dshVersion
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

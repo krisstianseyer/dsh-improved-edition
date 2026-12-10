@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-server-packaging",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Debian and MSI packaging pipeline for the headless dsh web server",

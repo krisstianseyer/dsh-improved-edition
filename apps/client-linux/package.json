@@ -1,0 +1,15 @@
+{
+  "name": "@deepseek-ai/dsh-client-linux",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Thin Linux desktop client for a remote DeepSeek Harness server",
+  "license": "MIT",
+  "author": {
+    "name": "Krisstian Vega-Seyer"
+  },
+  "main": "src/main.mjs",
+  "scripts": {
+    "build:deb": "node scripts/build-deb.mjs"
+  }
+}

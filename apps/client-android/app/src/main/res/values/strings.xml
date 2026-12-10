@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DeepSeek Harness</string>
+    <string name="address_title">Server address</string>
+    <string name="address_subtitle">Enter the DeepSeek Harness server that this device should connect to.</string>
+    <string name="server_url_hint">http://100.64.0.5:3080</string>
+    <string name="connect">Connect</string>
+    <string name="change_server">Change server</string>
+    <string name="invalid_url">Enter a full URL starting with http:// or https://</string>
+    <string name="server_cleared">Server address cleared</string>
+    <string name="no_browser">No browser is installed to open this link</string>
+</resources>

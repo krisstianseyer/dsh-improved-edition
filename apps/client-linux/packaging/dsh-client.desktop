@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DeepSeek Harness
+GenericName=DeepSeek Harness client
+Comment=Connect to a remote DeepSeek Harness server
+Exec=/opt/dsh-client/dsh-client %U
+Icon=/opt/dsh-client/resources/icon.png
+Terminal=false
+Categories=Development;
+StartupNotify=true
+StartupWMClass=dsh-client

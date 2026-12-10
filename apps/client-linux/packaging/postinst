@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refresh the desktop database and icon cache after the entry and icon are installed.
+# Both tools are optional on minimal systems, so missing commands are not install failures.
+update-desktop-database -q || true
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
