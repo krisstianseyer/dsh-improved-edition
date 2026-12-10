@@ -67,6 +67,8 @@ export type DerivedRows = readonly { readonly derivation: Derivation; readonly v
 /** Statements one connection reuses for derived writes and rebuilds. */
 interface Prepared {
   readonly inserts: Map<Derivation, StatementSync>
+  /** Per-table row removal used when a Session's exclusive Segments are deleted. */
+  readonly deletes: Map<Derivation, StatementSync>
   readonly behind: StatementSync
   readonly scan: StatementSync
   readonly advance: StatementSync
@@ -272,6 +274,7 @@ export class DerivedTables {
     if (statements === undefined) {
       statements = {
         inserts: new Map(),
+        deletes: new Map(),
         behind: db.prepare(this.sql.text('derived/tables-behind')),
         scan: db.prepare(this.sql.text('derived/events-after')),
         advance: db.prepare(this.sql.text('derived/advance-cursor')),
@@ -279,6 +282,26 @@ export class DerivedTables {
       this.statements.set(db, statements)
     }
     return statements
+  }
+
+  /**
+   * Remove every derived row of one Segment inside the caller's write
+   * transaction. The rows become unreachable once the Segment's events are
+   * gone, so deletion removes them with the Segment.
+   * @param db - open database inside the caller's transaction.
+   * @param segment - Segment whose derived rows are removed.
+   */
+  removeSegment(db: DatabaseSync, segment: number): void {
+    const { deletes } = this.prepared(db)
+    for (const derivation of this.derivations) {
+      let statement = deletes.get(derivation)
+      if (statement === undefined) {
+        // Inline because the table and column names come from the derivation.
+        statement = db.prepare(`DELETE FROM ${derivation.name} WHERE segment_id = ?`)
+        deletes.set(derivation, statement)
+      }
+      statement.run(segment)
+    }
   }
 
   /**

@@ -166,6 +166,7 @@ class FakeSessions implements ISessions {
   declare readonly searchResultLimit: ISessions['searchResultLimit']
   declare readonly refresh: ISessions['refresh']
   declare readonly search: ISessions['search']
+  readonly delete = vi.fn<ISessions['delete']>(() => Promise.resolve({ ok: true, value: { deleted: true } }))
   declare readonly scope: ISessions['scope']
   declare readonly scopeOf: ISessions['scopeOf']
   declare readonly sessionOf: ISessions['sessionOf']
@@ -1741,6 +1742,22 @@ describe('UiWorkspaceService', () => {
 
     expect(b.sessions.retained[0]!.release).toHaveBeenCalledOnce()
     expect(b.selectPanel).toHaveBeenCalledTimes(2)
+  })
+
+  it('deletes a Session, clears a selected one, and preserves failures', async () => {
+    const current = sid('current')
+    const b = bench()
+    b.uiWorkspace.openSession(current)
+
+    await b.uiWorkspace.deleteSession(current)
+    expect(b.sessions.delete).toHaveBeenCalledWith(current)
+    expect(b.sessions.retained[0]!.release).toHaveBeenCalledOnce()
+
+    b.sessions.delete.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'session/in-use', message: 'still open', details: {} },
+    })
+    await expect(b.uiWorkspace.deleteSession(sid('other'))).rejects.toThrow('still open')
   })
 
   it('forwards archive commands and preserves failures', async () => {

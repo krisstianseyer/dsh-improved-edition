@@ -231,6 +231,27 @@ export abstract class SessionPersistence extends Service {
    * @returns one snapshot per stored session.
    */
   abstract list(options?: SessionPersistenceListOptions): Promise<readonly SessionPersistenceSnapshot[]>
+
+  /**
+   * Permanently remove every durable record of one session: its event log and
+   * generation files or Segments, its cold segments, the index rows it owns in
+   * this backend, its routing record, and any attachment metadata this backend
+   * owns for it. Removal never touches another session's data, including a
+   * fork prefix shared with a surviving parent or child.
+   *
+   * The call is idempotent: deleting a session that does not exist resolves
+   * `false`, and deleting an already-deleted session does the same. A backend
+   * refuses with {@link SessionAlreadyOwnedError} while an active write handle
+   * owns the id on this service instance, because removing the artifact under a
+   * writer would let that writer recreate part of it. Any other backend failure
+   * rejects and leaves the call retryable; a rejected call does not promise a
+   * partial removal completed, so callers must not report the session gone.
+   * @param id - the stored session to remove.
+   * @returns `true` when durable data existed and was removed; `false` when the
+   *   session was already absent.
+   * @throws {SessionAlreadyOwnedError} while an active write handle owns the id.
+   */
+  abstract delete(id: SessionId): Promise<boolean>
 }
 
 export default SessionPersistence

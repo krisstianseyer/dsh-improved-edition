@@ -462,6 +462,16 @@ export class JsonlBackendTracker {
   }
 
   /**
+   * Whether this process holds any live handle or write claim for the id, so
+   * deleting its durable files would race a writer that can recreate them.
+   * @param id - the session to test.
+   * @returns true for an active write handle or a created-but-unmaterialized session.
+   */
+  hasLive(id: SessionId): boolean {
+    return this.writers.has(id) || this.pending.has(id)
+  }
+
+  /**
    * Join an already-started writer close before reading its stored history.
    * @param id - Session whose writer may still be draining.
    * @returns completion of that writer's close, or undefined when no close is active.

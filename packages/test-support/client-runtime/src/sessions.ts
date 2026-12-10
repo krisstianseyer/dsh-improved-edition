@@ -16,7 +16,8 @@ import {
   heldFacets,
   shiftRetention,
 } from '@deepseek-ai/dsh-api-session-controller/src/client/sessions/facets.ts'
-import type { SessionRequestId } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { SessionDeleteValue, SessionRequestId } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ObservableSnapshot, SnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -499,6 +500,17 @@ export class TestSessions implements ISessions {
       })
       this.generations.get(id as SessionId)?.snapshot.update((draft) => { draft.removed = true })
     })
+  }
+
+  /**
+   * Delete a catalog row as the Host deletion would; unknown ids resolve as absent.
+   * @param id - session to delete.
+   * @returns the deletion result the Host reports.
+   */
+  async delete(id: SessionId): Promise<RemoteResult<SessionDeleteValue>> {
+    const present = this.records.has(id)
+    if (present) await this.remove(id)
+    return { ok: true, value: { deleted: present } }
   }
 
   /**

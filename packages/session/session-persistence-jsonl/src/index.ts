@@ -23,7 +23,7 @@ import pLimit, { type LimitFunction } from 'p-limit'
 import {
   SessionPersistence, SessionFormatUnsupportedError,
   SessionPersistenceCorruptionError,
-  SessionAlreadyExistsError, SessionPersistenceNotFoundError,
+  SessionAlreadyExistsError, SessionAlreadyOwnedError, SessionPersistenceNotFoundError,
   assertStoredId, materializeCreateHeader, sessionFormatVersionRefusal, validateStoredEvents,
   type SessionAccess, type SessionHandle,
   type SessionHandleReadResult,
@@ -664,6 +664,29 @@ export class JsonlSessionPersistence extends SessionPersistence {
     }
     signal?.throwIfAborted()
     return snapshots
+  }
+
+  /**
+   * Remove one session's generation files and its lock directory.
+   * @param id - the stored session to remove.
+   * @returns `true` when a stored artifact existed and was removed.
+   */
+  async delete(id: SessionId): Promise<boolean> {
+    await this.ensureRootEncoding()
+    if (this.tracker.hasLive(id)) throw new SessionAlreadyOwnedError(id)
+    // Abort a shared historical preparation before its publication can
+    // recreate generation files after the directory removal.
+    this.migrationPreparations.get(id)?.controller.abort()
+    this.migrationPreparations.delete(id)
+    this.coldLogMemo.delete(id)
+    const selected = await this.findLog(id)
+    if (selected === undefined) return false
+    const directory = dirname(selected.sourcePath)
+    for (const path of this.listedHeaders.keys()) {
+      if (dirname(path) === directory) this.listedHeaders.delete(path)
+    }
+    await rm(directory, { recursive: true, force: true })
+    return true
   }
 
   // --- handle-facing storage internals (package-private via the handle class below) ---

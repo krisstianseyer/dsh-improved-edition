@@ -131,6 +131,7 @@ type LegacyTestPersistence = Record<string, unknown> & {
     access: SessionAccess,
     options?: SessionPersistenceOpenOptions,
   ) => Promise<SessionHandle>
+  readonly delete?: (sessionId: SessionId) => Promise<boolean>
 }
 
 /** One immutable read handle over a double's inspected header and events. */
@@ -205,6 +206,7 @@ export function testSessionPersistence(
       return testReadHandle(sessionId, inspection)
     }
   }
+  if (persistence.delete === undefined) adapted.delete = async () => false
   return adapted
 }
 

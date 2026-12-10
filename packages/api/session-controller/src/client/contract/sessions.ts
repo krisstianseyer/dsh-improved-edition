@@ -10,6 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { AgentContext } from '../scope.ts'
+import type { SessionDeleteValue } from '../../types.ts'
 import type { SessionSearchResultItem } from '../sessions/manager.ts'
 import type { SessionBinding, SessionListState } from '../sessions/service.ts'
 import type { SessionFace } from './session.ts'
@@ -123,6 +124,13 @@ export interface ISessions {
    */
   refreshProjections(sessionId: SessionId): Promise<void>
 
+  /**
+   * Permanently delete one stored Session and remove its row from the list.
+   * @param sessionId - Session to delete.
+   * @returns `deleted: true` when durable data was removed; the Host refuses
+   *   with `session/in-use` while the Session is open in this process.
+   */
+  delete(sessionId: SessionId): Promise<RemoteResult<SessionDeleteValue>>
   /**
    * Refresh the Host-authoritative Session list.
    * @returns completion of the current or newly started Session-list refresh.

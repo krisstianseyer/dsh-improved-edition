@@ -4,7 +4,7 @@ import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import { SessionSeq, type SessionId, type SessionOrigin } from '@deepseek-ai/dsh-session/types'
 import { workspaceTitleOf } from '@deepseek-ai/dsh-util-workspace-path'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
-import { SESSION_SEARCH_RESULT_LIMIT } from '../../types.ts'
+import { SESSION_SEARCH_RESULT_LIMIT, type SessionDeleteValue } from '../../types.ts'
 import type { SessionProjectionSummaryValues } from '@deepseek-ai/dsh-session-projection/types'
 import {
   createSnapshotStore, notifySubscribers, type ObservableSnapshot, type SnapshotStore,
@@ -369,6 +369,15 @@ export class ClientSessions implements ISessions {
    */
   refreshProjections(sessionId: SessionId): Promise<void> {
     return this.manager.refreshProjections(sessionId)
+  }
+
+  /**
+   * Permanently delete one stored Session and drop its list row.
+   * @param sessionId - Session to delete.
+   * @returns the Host result; a refused deletion leaves the row in place.
+   */
+  delete(sessionId: SessionId): Promise<RemoteResult<SessionDeleteValue>> {
+    return this.manager.delete(sessionId)
   }
 
   /**

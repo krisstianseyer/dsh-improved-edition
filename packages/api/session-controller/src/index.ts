@@ -34,6 +34,8 @@ import type {
   SessionControlFrame,
   SessionCreateRequest,
   SessionCreateValue,
+  SessionDeleteRequest,
+  SessionDeleteValue,
   SessionFollowFrame,
   SessionFollowRequest,
   SessionForkRequest,
@@ -259,6 +261,32 @@ export class SessionController extends TypertRemoteService {
   @Remote('rename')
   rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
     return this.commands.rename(request)
+  }
+
+  /**
+   * Permanently delete one stored Session and every durable record it owns.
+   * Refused while a live Session handle exists, because deletion under an
+   * active writer could leave a partially recreated log.
+   * @param request - Session identity to remove.
+   * @returns `deleted: true` when durable data existed and was removed;
+   *   `deleted: false` when the Session was unknown or already deleted.
+   * @throws {RemoteError} `session/in-use` while a live Session handle exists.
+   */
+  @Remote('delete')
+  async delete(request: SessionDeleteRequest): Promise<SessionDeleteValue> {
+    const sessionId = request.sessionId
+    if (this.ctx.sessions.get(sessionId) !== undefined) {
+      throw new RemoteError(
+        'session/in-use',
+        `Session '${sessionId}' is open in this process; close it before deleting it`,
+        { sessionId },
+      )
+    }
+    const persistence = this.ctx.get('sessionPersistence')
+    if (persistence === undefined) {
+      throw new RemoteError('gateway/internal', 'Session deletion is unavailable: no Session persistence is mounted', {})
+    }
+    return { deleted: await persistence.delete(sessionId) }
   }
 
   /**

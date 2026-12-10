@@ -137,6 +137,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     }
     'session/projections-unavailable': Record<string, never>
     'session/writer-held': { readonly sessionId: SessionId }
+    /** Deletion was refused because a live Session handle still owns the Session. */
+    'session/in-use': { readonly sessionId: SessionId }
     'session/agent-busy': { readonly reason: string }
     'session/invalid-time-zone': { readonly value: string }
     'session/workspace-attach-failed': { readonly sessionId: SessionId; readonly workspaceId: string }
@@ -247,6 +249,17 @@ export interface SessionRenameRequest {
 export interface SessionRenameValue {
   readonly title: string
   readonly seq: number
+}
+
+/** Permanent Session deletion request. */
+export interface SessionDeleteRequest {
+  readonly sessionId: SessionId
+}
+
+/** Result of one permanent Session deletion. */
+export interface SessionDeleteValue {
+  /** Whether durable data existed and was removed; `false` when the Session was already absent. */
+  readonly deleted: boolean
 }
 
 /** Session fork request. */

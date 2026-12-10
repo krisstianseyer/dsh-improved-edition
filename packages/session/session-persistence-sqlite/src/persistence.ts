@@ -8,7 +8,7 @@ import pLimit, { type LimitFunction } from 'p-limit'
 import { z } from 'zod'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
-import { SessionPersistence, SessionAlreadyExistsError, SessionPersistenceNotFoundError, materializeCreateHeader } from '@deepseek-ai/dsh-session-persistence'
+import { SessionPersistence, SessionAlreadyExistsError, SessionAlreadyOwnedError, SessionPersistenceNotFoundError, materializeCreateHeader } from '@deepseek-ai/dsh-session-persistence'
 import type { SessionAccess, SessionPersistenceCreateOptions, SessionPersistenceOpenOptions,
   SessionPersistenceStatOptions, SessionPersistenceListOptions, SessionPersistenceSnapshot } from '@deepseek-ai/dsh-session-persistence'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -245,6 +245,42 @@ export class SqliteSessionPersistence extends SessionPersistence {
   }
 
   async flush(): Promise<void> { await this.sqlite.flush() }
+
+  /**
+   * Permanently remove a Session from this provider: its routing record, the
+   * retained JSONL generation it migrated from, and its SQLite rows.
+   * @param id - the Session to remove.
+   * @returns `true` when this provider held durable state for the id.
+   * @throws {SessionAlreadyOwnedError} while an import or write handle owns the id.
+   */
+  async delete(id: SessionId): Promise<boolean> {
+    this.checkNotMigrating(id)
+    // The routing record goes first: with it absent, a still-listed row is a
+    // valid Session, so a later failure leaves a readable state.
+    const routed = await this.removeMarker(id)
+    // The retained JSONL generation must go before the row, or a later list
+    // would merge the legacy Session back under the deleted identity.
+    const legacy = await this.jsonl.delete(id)
+    const segmented = await this.sqlite.delete(id)
+    return routed || legacy || segmented
+  }
+
+  /** Refuse deletion while another operation in this provider may still import or write the id. */
+  private checkNotMigrating(id: SessionId): void {
+    if (this.migration.hasPending(id)) throw new SessionAlreadyOwnedError(id)
+  }
+
+  /** Remove one routing record; absence is not an error. */
+  private async removeMarker(id: SessionId): Promise<boolean> {
+    try { await rm(this.markerPath(id)) }
+    catch (error: unknown) {
+      if (isAbsent(error)) return false
+      throw error
+    }
+    this.publishedRoutes.delete(id)
+    await this.syncDirectory()
+    return true
+  }
 
   /**
    * Reclaim unused SQLite pages and truncate the WAL on an isolated worker connection.

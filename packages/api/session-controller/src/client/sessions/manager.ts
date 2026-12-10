@@ -7,6 +7,7 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type {
   SessionControlBaseline,
   SessionControlFrame,
+  SessionDeleteValue,
   SessionProjectionHints,
   SessionRenameValue,
   SessionSummary,
@@ -569,6 +570,17 @@ export class SessionManager {
     if (result.ok) {
       this.projectionStore(sessionId).apply('title', result.value.title, SessionSeq(result.value.seq))
     }
+    return result
+  }
+
+  /**
+   * Permanently delete one stored Session and drop its list row.
+   * @param sessionId - Session to delete.
+   * @returns the Host result; a refused deletion leaves the row in place.
+   */
+  async delete(sessionId: SessionId): Promise<RemoteResult<SessionDeleteValue>> {
+    const result = await this.remote.session.delete({ sessionId })
+    if (result.ok && result.value.deleted) this.recordMutation({ kind: 'remove', sessionId })
     return result
   }
 

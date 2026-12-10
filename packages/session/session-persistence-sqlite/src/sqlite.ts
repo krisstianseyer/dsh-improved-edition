@@ -105,6 +105,8 @@ interface PendingAppend {
 const metadata = z.object({ header: z.string(), event_count: z.number().int().nonnegative(), base_seq: z.number().int().nonnegative(),
   head_segment_id: z.number().int(), head_segment_uuid: z.string().transform(segmentId), inherited_count: z.number().int().nonnegative() })
 const sessionIdentityRow = z.object({ session_id: z.string().transform(sessionIdentity) })
+const segmentParent = z.object({ parent_id: z.union([z.number().int(), z.null()]) })
+const appendOnlyGuard = z.object({ name: z.string(), sql: z.string() })
 const segmentFields = { segment_id: z.number().int(), segment_uuid: z.string().transform(segmentId),
   event_count: z.number().int().nonnegative() }
 const segmentRow = z.union([
@@ -1413,6 +1415,71 @@ export class SqliteStore {
       if (entry !== undefined) entries.push(entry)
     }
     return { entries, omitted }
+  }
+
+  /**
+   * Permanently remove one Session and every Segment reachable only through its
+   * head path. Segments shared with a surviving fork parent or child keep their
+   * rows and payloads; only the deleted Session's row and path go.
+   * @param id - the Session to remove.
+   * @returns whether a stored Session row was removed.
+   * @throws {SessionAlreadyOwnedError} while this store has an open write
+   *   handle, a pending create, or an active create for the id.
+   */
+  async delete(id: SessionId): Promise<boolean> {
+    this.check()
+    if (this.creating.has(id) || this.pendingCreates.has(id) || this.writers.has(id)) {
+      throw new SessionAlreadyOwnedError(id)
+    }
+    if (!await this.exists()) return false
+    const db = await this.database()
+    this.check()
+    let archiveName: string | undefined
+    const deleted = await this.commit(db, () => {
+      const row = this.row(db, id)
+      if (row === undefined) return false
+      const head = row.head_segment_id
+      // Segments reachable only through this head exist as one chain from the
+      // head towards its root; stop at the first Segment a surviving path reaches.
+      const owned: number[] = []
+      for (let current = head; ;) {
+        if (this.statement(db, 'store/segment-shared').get(current, head) !== undefined) break
+        owned.push(current)
+        const parent = segmentParent.parse(this.statement(db, 'store/segment-parent').get(current)).parent_id
+        if (parent === null) break
+        current = parent
+      }
+      const cold = this.coldRow(db, id)
+      const guards = this.appendOnlyGuards(db)
+      db.exec(this.sql.text('store/drop-append-only-guards'))
+      try {
+        for (const segment of owned) this.derived.removeSegment(db, segment)
+        for (const segment of owned) this.statement(db, 'store/delete-session-events').run(segment)
+        for (const segment of owned) this.statement(db, 'store/delete-session-cold').run(segment)
+        this.statement(db, 'store/delete-session').run(id)
+        // The head's own path rows go even when shared Segments keep the chain:
+        // a row for a deleted Session must not make a Segment look in use later.
+        this.statement(db, 'store/delete-session-paths').run(head)
+        for (const segment of owned) this.statement(db, 'store/delete-session-paths').run(segment)
+        // Children precede parents: every owned Segment's parent is owned or shared.
+        for (const segment of owned) this.statement(db, 'store/delete-segment').run(segment)
+      } finally {
+        for (const sql of guards) db.exec(sql)
+      }
+      archiveName = cold?.archive
+      return true
+    })
+    if (deleted && archiveName !== undefined) await this.removeArchive(archiveName)
+    return deleted
+  }
+
+  /** Read the append-only trigger definitions this build's schema installs, refusing a database missing one. */
+  private appendOnlyGuards(db: DatabaseSync): string[] {
+    const guards = this.statement(db, 'store/append-only-guards').all().map(row => appendOnlyGuard.parse(row))
+    if (guards.length !== 3) {
+      throw this.corruption('SQLite Session database does not hold its append-only triggers', new Error('missing append-only trigger'))
+    }
+    return guards.map(guard => guard.sql)
   }
 
   /**

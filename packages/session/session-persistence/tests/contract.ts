@@ -388,6 +388,27 @@ export function runPersistenceContract(name: string, make: () => Promise<Contrac
       }
     })
 
+    it('delete removes a stored session, reports absence, and refuses a live writer', async () => {
+      const { persistence, dispose } = await make()
+      try {
+        const stored = meta('deleted', '/work')
+        const writer = await persistence.create(stored)
+        await writer.append(oneTurnLog())
+        await writer.close()
+
+        await expect(persistence.delete(stored.id)).resolves.toBe(true)
+        await expect(persistence.delete(stored.id)).resolves.toBe(false)
+        await expect(persistence.open(stored.id, 'read')).rejects.toBeInstanceOf(SessionPersistenceNotFoundError)
+        expect((await persistence.list()).map(s => s.header.id)).not.toContain(stored.id)
+
+        const live = await persistence.create(meta('owned'))
+        await expect(persistence.delete(live.id)).rejects.toBeInstanceOf(SessionAlreadyOwnedError)
+        await live.close()
+      } finally {
+        await dispose()
+      }
+    })
+
     it('flush materializes an empty session durably for a fresh instance', async () => {
       const backend = await make()
       try {
