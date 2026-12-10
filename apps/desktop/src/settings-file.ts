@@ -11,6 +11,8 @@ const preferencesSchema = z.object({
   allowTestAuthPopupWindow: z.boolean(),
   channel: z.enum(['nightly', 'stable', 'develop']),
   channelUnlocked: z.boolean(),
+  autoCheckUpdates: z.boolean(),
+  checkIntervalMinutes: z.number().int().min(5).max(1440),
 })
 const documentSchema = z.looseObject({
   version: z.literal(DESKTOP_SETTINGS_VERSION).optional(),
@@ -69,6 +71,8 @@ function hasInvalidField(fields: DesktopSettingsFields): boolean {
   return fields.allowTestAuthPopupWindow.kind === 'invalid'
     || fields.channel.kind === 'invalid'
     || fields.channelUnlocked.kind === 'invalid'
+    || fields.autoCheckUpdates.kind === 'invalid'
+    || fields.checkIntervalMinutes.kind === 'invalid'
 }
 
 function migrateLegacyDocument(document: DesktopSettingsDocument): DesktopSettingsDocument {
@@ -128,6 +132,10 @@ export class DesktopSettingsFile {
       channel: field(preferencesSchema.shape.channel, document.updates?.channel, 'channel', this.path),
       channelUnlocked: field(preferencesSchema.shape.channelUnlocked,
         document.updates?.channelUnlocked, 'channelUnlocked', this.path),
+      autoCheckUpdates: field(preferencesSchema.shape.autoCheckUpdates,
+        document.updates?.autoCheckUpdates, 'autoCheckUpdates', this.path),
+      checkIntervalMinutes: field(preferencesSchema.shape.checkIntervalMinutes,
+        document.updates?.checkIntervalMinutes, 'checkIntervalMinutes', this.path),
     } }
   }
 

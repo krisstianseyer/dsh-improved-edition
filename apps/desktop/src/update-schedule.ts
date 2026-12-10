@@ -34,6 +34,8 @@ export class DesktopUpdateSchedule {
   private disposed = false
   private nextCheck = -Infinity
   private delay: number
+  private autoCheck: boolean
+  private intervalMs: number
 
   /**
    * @param updates - Coordinator that joins network checks and retains prepared packages.
@@ -46,8 +48,32 @@ export class DesktopUpdateSchedule {
     private readonly config: DesktopUpdateScheduleConfig,
     private readonly random: () => number = Math.random,
     private readonly now: () => number = () => performance.now(),
+    autoCheck = true,
   ) {
     this.delay = config.intervalMs
+    this.intervalMs = config.intervalMs
+    this.autoCheck = autoCheck
+  }
+
+  /**
+   * Apply user update-check preferences without touching an in-flight check.
+   * @param autoCheck - Whether ordinary periodic checks are armed.
+   * @param intervalMinutes - Delay between successful checks.
+   */
+  configure(autoCheck: boolean, intervalMinutes: number): void {
+    this.autoCheck = autoCheck
+    this.intervalMs = Math.max(5, Math.round(intervalMinutes)) * 60_000
+    this.delay = this.intervalMs
+    clearTimeout(this.timer)
+    this.timer = undefined
+    if (this.disposed || !autoCheck) {
+      this.nextCheck = autoCheck ? this.nextCheck : Infinity
+      return
+    }
+    this.schedule(false)
+    // Preferences apply before the launch check: leave it due so the first
+    // automatic check is not pushed one interval into the future.
+    this.nextCheck = -Infinity
   }
 
   /**
@@ -91,9 +117,9 @@ export class DesktopUpdateSchedule {
   }
 
   private schedule(failed: boolean): void {
-    if (this.disposed) return
-    const { intervalMs, maxBackoffMs, jitter } = this.config
-    this.delay = failed ? Math.min(maxBackoffMs, this.delay * 2) : intervalMs
+    if (this.disposed || !this.autoCheck) return
+    const { maxBackoffMs, jitter } = this.config
+    this.delay = failed ? Math.min(maxBackoffMs, this.delay * 2) : this.intervalMs
     const lower = Math.max(1_000, this.delay * (1 - jitter))
     const upper = Math.min(maxBackoffMs, this.delay * (1 + jitter))
     const delay = Math.round(lower + (upper - lower) * this.random())

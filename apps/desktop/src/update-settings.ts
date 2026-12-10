@@ -16,6 +16,15 @@ export type DesktopUpdateSettingsResult =
   }
   | { kind: 'error'; error: DesktopSettingsFileError }
 
+/** Automatic update-check preferences with their defaults. */
+export interface DesktopUpdateSchedulePreferences {
+  readonly autoCheck: boolean
+  readonly intervalMinutes: number
+}
+
+/** Defaults used when the file predates these preferences. */
+export const DEFAULT_UPDATE_SCHEDULE: DesktopUpdateSchedulePreferences = { autoCheck: true, intervalMinutes: 10 }
+
 /** No file watching; loading and explicit UI saves share shell storage and validation. */
 export class DesktopUpdateSettings {
   private readonly file: DesktopSettingsFile
@@ -45,6 +54,32 @@ export class DesktopUpdateSettings {
     const selected = result.fields.channel.kind === 'valid' ? result.fields.channel.value : this.defaultChannel
     const channel: DesktopUpdateChannel = selected === 'nightly' && !unlocked ? 'stable' : selected
     return { kind: 'ready', channel, unlocked, configVersion }
+  }
+
+  /**
+   * Read automatic update-check preferences, falling back per field.
+   * @returns Auto-check enabled and its interval in minutes.
+   */
+  async loadSchedule(): Promise<DesktopUpdateSchedulePreferences> {
+    const result = await this.file.read()
+    if (result.kind !== 'ready') return DEFAULT_UPDATE_SCHEDULE
+    const autoCheck = result.fields.autoCheckUpdates.kind === 'valid'
+      ? result.fields.autoCheckUpdates.value : DEFAULT_UPDATE_SCHEDULE.autoCheck
+    const intervalMinutes = result.fields.checkIntervalMinutes.kind === 'valid'
+      ? result.fields.checkIntervalMinutes.value : DEFAULT_UPDATE_SCHEDULE.intervalMinutes
+    return { autoCheck, intervalMinutes }
+  }
+
+  /**
+   * Persist automatic update-check preferences while preserving other fields.
+   * @param preferences - Validated auto-check flag and interval.
+   * @returns After the write completes.
+   */
+  async saveSchedule(preferences: DesktopUpdateSchedulePreferences): Promise<void> {
+    await this.file.saveUpdates({
+      autoCheckUpdates: preferences.autoCheck,
+      checkIntervalMinutes: preferences.intervalMinutes,
+    })
   }
 
   /**

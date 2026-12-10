@@ -2,6 +2,12 @@
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
+  'updateSchedule.autoCheck.title': '自动检查更新',
+  'updateSchedule.autoCheck.description': '在后台查找新版本。',
+  'updateSchedule.interval.title': '检查频率',
+  'updateSchedule.interval.description': '应用查找更新的频率。',
+  'updateSchedule.minutes': '{n} 分钟',
+  'updateSchedule.error': '保存失败，请重试。',
   'desktop.channel.title': '更新渠道',
   'desktop.channel.description': '正式版适合日常使用；开发版可提前体验新功能，但可能不稳定。',
   'desktop.channel.stable': '正式版',
@@ -85,6 +91,12 @@ export type SettingsKey = keyof typeof zh
 
 /** English dictionary, checked complete against the zh key set. */
 export const en = {
+  'updateSchedule.autoCheck.title': 'Check for updates automatically',
+  'updateSchedule.autoCheck.description': 'Look for new versions in the background.',
+  'updateSchedule.interval.title': 'Check every',
+  'updateSchedule.interval.description': 'How often the app looks for updates.',
+  'updateSchedule.minutes': '{n} minutes',
+  'updateSchedule.error': 'Could not save. Try again.',
   'desktop.channel.title': 'Update channel',
   'desktop.channel.description': 'Stable is suitable for everyday use. Development offers early access to new features but may be unstable.',
   'desktop.channel.stable': 'Stable',
@@ -165,6 +177,12 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  'updateSchedule.autoCheck.title': '更新を自動確認',
+  'updateSchedule.autoCheck.description': 'バックグラウンドで新しいバージョンを探します。',
+  'updateSchedule.interval.title': '確認間隔',
+  'updateSchedule.interval.description': 'アプリが更新を探す頻度。',
+  'updateSchedule.minutes': '{n} 分',
+  'updateSchedule.error': '保存できませんでした。再試行してください。',
   'desktop.channel.title': '更新チャンネル',
   'desktop.channel.description': '安定版は日常的な使用に適しています。開発版では新機能をいち早く試せますが、不安定な場合があります。',
   'desktop.channel.stable': '安定版',
@@ -245,6 +263,12 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  'updateSchedule.autoCheck.title': 'Buscar actualizaciones automáticamente',
+  'updateSchedule.autoCheck.description': 'Busca nuevas versiones en segundo plano.',
+  'updateSchedule.interval.title': 'Buscar cada',
+  'updateSchedule.interval.description': 'Con qué frecuencia la aplicación busca actualizaciones.',
+  'updateSchedule.minutes': '{n} minutos',
+  'updateSchedule.error': 'No se pudo guardar. Inténtalo de nuevo.',
   'desktop.channel.title': 'Canal de actualizaciones',
   'desktop.channel.description': 'Estable es adecuado para el uso diario. Desarrollo permite probar nuevas funciones antes, pero puede ser inestable.',
   'desktop.channel.stable': 'Estable',
@@ -325,6 +349,12 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  'updateSchedule.autoCheck.title': 'Rechercher les mises à jour automatiquement',
+  'updateSchedule.autoCheck.description': 'Recherche de nouvelles versions en arrière-plan.',
+  'updateSchedule.interval.title': 'Vérifier toutes les',
+  'updateSchedule.interval.description': 'Fréquence de recherche des mises à jour.',
+  'updateSchedule.minutes': '{n} minutes',
+  'updateSchedule.error': 'Échec de l’enregistrement. Réessayez.',
   'desktop.channel.title': 'Canal de mise à jour',
   'desktop.channel.description': 'Stable convient à un usage quotidien. Développement permet de découvrir les nouveautés en avance, mais peut être instable.',
   'desktop.channel.stable': 'Stable',
@@ -405,6 +435,12 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  'updateSchedule.autoCheck.title': 'Automatisch nach Updates suchen',
+  'updateSchedule.autoCheck.description': 'Sucht im Hintergrund nach neuen Versionen.',
+  'updateSchedule.interval.title': 'Prüfen alle',
+  'updateSchedule.interval.description': 'Wie oft die App nach Updates sucht.',
+  'updateSchedule.minutes': '{n} Minuten',
+  'updateSchedule.error': 'Speichern fehlgeschlagen. Erneut versuchen.',
   'desktop.channel.title': 'Update-Kanal',
   'desktop.channel.description': 'Stabil eignet sich für den Alltag. Entwicklung bietet frühzeitigen Zugang zu neuen Funktionen, kann aber instabil sein.',
   'desktop.channel.stable': 'Stabil',
@@ -485,6 +521,12 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  'updateSchedule.autoCheck.title': 'Проверять обновления автоматически',
+  'updateSchedule.autoCheck.description': 'Искать новые версии в фоне.',
+  'updateSchedule.interval.title': 'Проверять каждые',
+  'updateSchedule.interval.description': 'Как часто приложение ищет обновления.',
+  'updateSchedule.minutes': '{n} мин',
+  'updateSchedule.error': 'Не удалось сохранить. Повторите.',
   'desktop.channel.title': 'Канал обновлений',
   'desktop.channel.description': 'Стабильный канал подходит для повседневного использования. Канал разработки позволяет раньше попробовать новые функции, но может быть нестабильным.',
   'desktop.channel.stable': 'Стабильный',
@@ -565,6 +607,12 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  'updateSchedule.autoCheck.title': 'Verificar atualizações automaticamente',
+  'updateSchedule.autoCheck.description': 'Procura novas versões em segundo plano.',
+  'updateSchedule.interval.title': 'Verificar a cada',
+  'updateSchedule.interval.description': 'Com que frequência o aplicativo procura atualizações.',
+  'updateSchedule.minutes': '{n} minutos',
+  'updateSchedule.error': 'Não foi possível salvar. Tente novamente.',
   'desktop.channel.title': 'Canal de atualização',
   'desktop.channel.description': 'Estável é adequado para o uso diário. Desenvolvimento oferece acesso antecipado a novos recursos, mas pode ser instável.',
   'desktop.channel.stable': 'Estável',

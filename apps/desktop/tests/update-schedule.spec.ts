@@ -73,6 +73,21 @@ describe('ordinary update polling', () => {
     },
   )
 
+  it('arms and disarms automatic checks from preferences', async () => {
+    const f = fixture()
+    f.schedule.configure(false, 5)
+    await f.schedule.check()
+    expect(f.checkForUpdates).not.toHaveBeenCalled()
+    f.schedule.configure(true, 5)
+    await f.schedule.check()
+    expect(f.checkForUpdates).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(f.checkForUpdates).toHaveBeenCalledTimes(2)
+    f.schedule.configure(false, 5)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(f.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
   it('starts the delay at completion and joins a manual caller without hiding its failure', async () => {
     const f = fixture()
     const pending = Promise.withResolvers<Awaited<ReturnType<typeof f.checkForUpdates>>>()

@@ -36,7 +36,8 @@ import { compareGroupOrder } from './group-order.ts'
 import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
-import type { DesktopUpdateBridge } from '../types.ts'
+import type { DesktopUpdateBridge, DesktopUpdateScheduleState } from '../types.ts'
+import { UpdateScheduleRow, type UpdateScheduleInjected } from './UpdateScheduleRow.tsx'
 import { DesktopChannelSource, type DesktopChannelSnapshot } from './desktop-channel-source.ts'
 import { DesktopChannelRow, DesktopChannelToast } from './DesktopChannelRow.tsx'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
@@ -122,6 +123,24 @@ export function apply(ctx: ClientContext): void {
   const carrier = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion: number; updates?: DesktopUpdateBridge } }).dshDesktop
   const desktopUpdate = new DesktopUpdateSource(carrier?.protocolVersion === 1 ? carrier.updates : undefined)
   ctx.effect(() => () => { desktopUpdate.dispose() }, 'ui-settings-general: desktop update carrier')
+  const scheduleBridge = carrier?.protocolVersion === 1 ? carrier.updates?.schedule : undefined
+  if (scheduleBridge !== undefined) {
+    const scheduleStore = createSnapshotStore<DesktopUpdateScheduleState>({ autoCheck: true, intervalMinutes: 10 })
+    void scheduleBridge.get().then(
+      (preferences) => { scheduleStore.set(preferences) },
+      () => { /* The row keeps its defaults when the shell cannot answer. */ },
+    )
+    ctx.slots.inject('settings.general.group.updates.item', () => ctx.slots.register({
+      name: 'settings.general.group.updates.item', id: 'desktop-update-schedule', order: 99, locale: NS,
+      inject: (): UpdateScheduleInjected => ({
+        hooks: { schedule: scheduleStore },
+        setSchedule: async (preferences) => {
+          const next = await scheduleBridge.set(preferences)
+          scheduleStore.set(next)
+        },
+      }),
+    }, UpdateScheduleRow))
+  }
   const channelBridge = carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
   if (channelBridge !== undefined) {
     const desktopChannel = new DesktopChannelSource(channelBridge)

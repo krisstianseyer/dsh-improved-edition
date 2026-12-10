@@ -26,9 +26,24 @@ export interface DesktopUpdatePresentation {
   readonly configurationError?: DesktopChannelState['error']
 }
 
+/** Automatic update-check preferences owned by the shell. */
+export interface DesktopUpdateScheduleState {
+  readonly autoCheck: boolean
+  readonly intervalMinutes: number
+}
+
+/** Shell-owned automatic update-check schedule. */
+export interface DesktopUpdateScheduleBridge {
+  /** @returns Current preferences without re-reading disk. */
+  get(): Promise<DesktopUpdateScheduleState>
+  /** @param preferences - Auto-check flag and/or interval in minutes. @returns Accepted preferences. */
+  set(preferences: Partial<DesktopUpdateScheduleState>): Promise<DesktopUpdateScheduleState>
+}
+
 /** Optional carrier API; it cannot select artifacts or authorize installation. */
 export interface DesktopUpdateBridge {
   readonly channels?: DesktopChannelBridge
+  readonly schedule?: DesktopUpdateScheduleBridge
   status(): Promise<DesktopUpdatePresentation>
   open(): Promise<void>
   subscribe(listener: (state: DesktopUpdatePresentation) => void): () => void

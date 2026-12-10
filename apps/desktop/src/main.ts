@@ -814,7 +814,14 @@ async function main(): Promise<void> {
     return state
   }
 
-  const updateSchedule = new DesktopUpdateSchedule(updates, resolveDesktopUpdateScheduleConfig(process.env))
+  let schedulePreferences = await channelSettings.loadSchedule()
+  const updateSchedule = new DesktopUpdateSchedule(
+    updates, resolveDesktopUpdateScheduleConfig(process.env), Math.random, undefined, schedulePreferences.autoCheck,
+  )
+  // Defaults keep the deployment's environment schedule; explicit preferences override it.
+  if (!schedulePreferences.autoCheck || schedulePreferences.intervalMinutes !== 10) {
+    updateSchedule.configure(schedulePreferences.autoCheck, schedulePreferences.intervalMinutes)
+  }
 
   const downloadUpdate = async (version: string, revision = updates.revision): Promise<DesktopUpdateState> => {
     void track('desktop_upgrade_click', {})
@@ -950,6 +957,25 @@ async function main(): Promise<void> {
   ipcMain.handle(DESKTOP_IPC.updatesChannelGet, (event) => {
     assertProductSender(event)
     return channelState
+  })
+  ipcMain.handle(DESKTOP_IPC.updatesScheduleGet, (event) => {
+    assertProductSender(event)
+    return schedulePreferences
+  })
+  ipcMain.handle(DESKTOP_IPC.updatesScheduleSet, async (event, input: unknown) => {
+    assertProductSender(event)
+    if (typeof input !== 'object' || input === null) throw new Error('desktop update: invalid schedule preferences')
+    const candidate = input as { autoCheck?: unknown; intervalMinutes?: unknown }
+    const next = {
+      autoCheck: typeof candidate.autoCheck === 'boolean' ? candidate.autoCheck : schedulePreferences.autoCheck,
+      intervalMinutes: typeof candidate.intervalMinutes === 'number' && Number.isInteger(candidate.intervalMinutes)
+        && candidate.intervalMinutes >= 5 && candidate.intervalMinutes <= 1440
+        ? candidate.intervalMinutes : schedulePreferences.intervalMinutes,
+    }
+    await channelSettings.saveSchedule(next)
+    schedulePreferences = next
+    updateSchedule.configure(next.autoCheck, next.intervalMinutes)
+    return next
   })
   let channelRequests = 0
   const changeChannel = async (channel: unknown, unlock: boolean): Promise<DesktopChannelChangeResult> => {
