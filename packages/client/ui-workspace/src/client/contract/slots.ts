@@ -49,7 +49,9 @@ import type { EmptyWorkspaceOwnerProps } from '@deepseek-ai/dsh-client-ui-conver
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
-import type { FolderId, SessionActivity, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {
+  FolderId, SessionActivity, WorkspaceFolderView, WorkspaceId, WorkspaceView,
+} from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { WorkspaceShortcutState } from '../shortcuts.ts'
@@ -340,6 +342,8 @@ export type WorkspaceBrowserInjected = {
   createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
   /** Place a Session into one folder of its Workspace, or at the Workspace root. */
   fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
+  /** Open the glyph editor for one folder. */
+  customizeFolder: (folder: WorkspaceFolderView) => void
 }
 
 /** The browser's declared viewing store handle, shared with the row actions that write view state. */
@@ -472,6 +476,33 @@ export interface RenameSessionInjected {
   requestSessionRename: (sessionId: SessionId, currentTitle: string) => void
 }
 
+/** Organization node kinds that carry a curated glyph and accent color. */
+export type OrganizationNodeKind = 'project' | 'folder' | 'workspace' | 'session'
+
+/** One glyph/color editor request, seeded with the node's current metadata. */
+export interface GlyphRequest {
+  readonly kind: OrganizationNodeKind
+  readonly id: string
+  /** Row title named in the dialog. */
+  readonly title: string
+  /** Curated glyph key, absent for the default. */
+  readonly glyph?: string | undefined
+  /** Accent color as `#rrggbb`, absent for the default. */
+  readonly color?: string | undefined
+}
+
+/** Glyph/color editor share: the pending request, its settlement, and the metadata write. */
+export interface GlyphPickerInjected {
+  hooks: {
+    /** The editor asked for, until the dialog consumes or cancels it. */
+    glyphRequest: HostObservable<GlyphRequest | null>
+  }
+  /** Consume or cancel the pending request. */
+  settleGlyph: () => void
+  /** Write one glyph or color patch; `null` clears the field. */
+  setGlyph: (request: GlyphRequest, patch: { readonly glyph?: string | null; readonly color?: string | null }) => Promise<void>
+}
+
 /** Delete action share: the row only raises the confirmation; the dialog entry answers it. */
 export interface DeleteSessionInjected {
   /** Ask for the permanent-deletion confirmation, naming the row's title. */
@@ -557,6 +588,13 @@ export type SessionArchiveConfirmProps =
   & PropsLocale<'workspace'>
   & Omit<SessionArchiveConfirmInjected, 'hooks'>
   & PropsHooks<SessionArchiveConfirmInjected['hooks']>
+
+/** Props of the glyph editor entry in `shell.overlay`. */
+export type GlyphPickerProps =
+  PropsRuntime<'shell.overlay'>
+  & PropsLocale<'workspace'>
+  & Omit<GlyphPickerInjected, 'hooks'>
+  & PropsHooks<GlyphPickerInjected['hooks']>
 
 /** Props of the permanent-deletion dialog entry in `shell.overlay`. */
 export type SessionDeleteConfirmProps =

@@ -29,7 +29,9 @@ import {
 import type {
   SessionListState, SessionSearchResultItem,
 } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { FolderId, OrganizationSnapshot, OrganizationState, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {
+  FolderId, OrganizationSnapshot, OrganizationState, WorkspaceFolderView, WorkspaceId, WorkspaceView,
+} from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderSlots, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -400,6 +402,10 @@ type SessionTreeProps = Pick<
   createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
   /** Move a Session into a folder of its Workspace, or to the Workspace root. */
   fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
+  /** Open the glyph editor for one folder. */
+  customizeFolder: (folder: WorkspaceFolderView) => void
+  /** Curated glyph and color chosen for one Session, absent when unset. */
+  sessionGlyph: (sessionId: SessionId) => { readonly glyph?: string; readonly color?: string } | undefined
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -463,7 +469,7 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
-  organization, createFolder, fileSession,
+  organization, createFolder, fileSession, customizeFolder, sessionGlyph,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -621,6 +627,9 @@ function SessionTree({
     const workspaceFolders = workspaceId === undefined
       ? []
       : organization.folders.filter(folder => folder.workspaceId === workspaceId)
+    const workspaceGlyph = workspaceId === undefined
+      ? undefined
+      : organization.workspaceMeta.find(meta => meta.workspaceId === workspaceId)
     const placedSessionIds = new Set(workspaceFolders.flatMap(folder => folder.sessionIds))
     const sessionsById = new Map(group.sessions.map(node => [node.id, node]))
     const rootSessions = sessions.filter(node => !placedSessionIds.has(node.id))
@@ -701,6 +710,8 @@ function SessionTree({
           onReveal={node.id === revealSessionId && group.key === revealGroup ? revealSession : undefined}
           drag={dragProps}
           home={home}
+          glyph={sessionGlyph(node.id)?.glyph}
+          color={sessionGlyph(node.id)?.color}
           useSessionAccess={useSessionAccess}
           t={t}
         />
@@ -759,6 +770,8 @@ function SessionTree({
           setGroupExpanded={setGroupExpanded}
           startSession={startSession}
           drag={workspaceDragProps}
+          glyph={workspaceGlyph?.glyph}
+          color={workspaceGlyph?.color}
         />
         {childRows.length > 0 && (
           <div role="group">
@@ -774,6 +787,7 @@ function SessionTree({
             renderSession={renderSessionRow}
             fileSession={fileSession}
             createFolder={createFolder}
+            customizeFolder={customizeFolder}
             t={t}
           />
         )}
@@ -831,10 +845,12 @@ function FlatList({
   list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, home, t,
+  sessionGlyph,
 }: Pick<
   SessionTreeProps,
   | 'useSessionStatus'
   | 'useSessionAccess'
+  | 'sessionGlyph'
   | 'open'
   | 'onSessionRenameRequest'
   | 'renderSlot'
@@ -903,6 +919,8 @@ function FlatList({
               renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
               useContextMenuOpener={useContextMenuOpener}
               onReveal={node.id === revealSessionId ? revealSession : undefined}
+              glyph={sessionGlyph(node.id)?.glyph}
+              color={sessionGlyph(node.id)?.color}
               useSessionAccess={useSessionAccess}
               drag={{
                 start: () => {
@@ -1078,6 +1096,7 @@ export function WorkspaceBrowser({
   createWorkspace,
   createFolder,
   fileSession,
+  customizeFolder,
   searchSessions,
   searchResultLimit,
   useDirectoryFlow,
@@ -1101,6 +1120,14 @@ export function WorkspaceBrowser({
   const storedWorkspaces = useWorkspaces(state => state.items)
   const organizationState = useOrganization(state => state)
   const organization = organizationState.organization
+  const sessionGlyph = useCallback((sessionId: SessionId): { readonly glyph?: string; readonly color?: string } | undefined => {
+    const meta = organization.sessionMeta.find(entry => entry.sessionId === sessionId)
+    if (meta === undefined || (meta.glyph === undefined && meta.color === undefined)) return undefined
+    return {
+      ...(meta.glyph === undefined ? {} : { glyph: meta.glyph }),
+      ...(meta.color === undefined ? {} : { color: meta.color }),
+    }
+  }, [organization])
   // The resolved name, not `t`, is the memo dependency: the bound seat keeps
   // its identity across a language switch.
   const defaultWorkspaceName = t('workspace.defaultName')
@@ -1614,6 +1641,7 @@ export function WorkspaceBrowser({
                 workspaceReady={workspaceReady}
                 animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${quickFilter}`}
                 useSessionStatus={useSessionStatus}
+                sessionGlyph={sessionGlyph}
                 open={guardedOpen}
                 onSessionRenameRequest={requestSessionRename}
                 renderSlot={renderSlot}
@@ -1643,6 +1671,8 @@ export function WorkspaceBrowser({
                 organization={organization}
                 createFolder={createFolder}
                 fileSession={fileSession}
+                customizeFolder={customizeFolder}
+                sessionGlyph={sessionGlyph}
                 workspaceReady={workspaceReady}
                 nestWorkspaces={groupBy === 'workspace-tree'}
                 animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${quickFilter}`}

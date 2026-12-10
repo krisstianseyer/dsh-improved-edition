@@ -3,7 +3,7 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import {
   IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconFolderCloseRegular,
-  IconFolderOpenOutlineRegular, IconPlusOutlineRegular,
+  IconFolderOpenOutlineRegular, IconPlusOutlineRegular, IconSparkleRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   FolderId, OrganizationSnapshot, WorkspaceFolderView, WorkspaceId,
@@ -11,6 +11,7 @@ import type {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionDragType, WorkspaceBrowserProps } from '../contract/slots.ts'
 import type { SessionNode } from '../tree.ts'
+import { GlyphMark } from '../session-actions/glyphs.tsx'
 import css from './FolderRows.module.css'
 
 const SESSION_DRAG_TYPE: SessionDragType = 'application/x-dsh-session'
@@ -23,6 +24,7 @@ interface FolderRowsProps {
   readonly renderSession: (node: SessionNode) => ReactNode
   readonly fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
   readonly createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
+  readonly customizeFolder: (folder: WorkspaceFolderView) => void
   readonly t: WorkspaceBrowserProps['t']
 }
 
@@ -82,7 +84,7 @@ function FolderCreateInput({ parentId, depth, onCreate, t }: FolderCreateInputPr
  * @returns the folder rows.
  */
 export function FolderRows({
-  workspaceId, folders, sessionsById, renderSession, fileSession, createFolder, t,
+  workspaceId, folders, sessionsById, renderSession, fileSession, createFolder, customizeFolder, t,
 }: FolderRowsProps) {
   const tree = useMemo(() => buildTree(folders), [folders])
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
@@ -160,10 +162,24 @@ export function FolderRows({
             {expanded ? <IconChevronDownOutlineRegular size={10} /> : <IconChevronRightOutlineRegular size={10} />}
           </button>
           <span className={css.folderIcon} style={folder.color === undefined ? undefined : { color: folder.color }}>
-            {expanded ? <IconFolderOpenOutlineRegular size={14} /> : <IconFolderCloseRegular size={14} />}
+            <GlyphMark
+              glyph={folder.glyph}
+              color={folder.color}
+              size={14}
+              fallback={expanded ? <IconFolderOpenOutlineRegular size={14} /> : <IconFolderCloseRegular size={14} />}
+            />
           </span>
           <span className={css.folderTitle}>{folder.title}</span>
           <span className={css.count}>{members.length}</span>
+          <button
+            type="button"
+            className={css.addSub}
+            aria-label={t('glyph.title')}
+            title={t('glyph.title')}
+            onClick={() => { customizeFolder(folder) }}
+          >
+            <IconSparkleRegular size={11} />
+          </button>
           <button
             type="button"
             className={css.addSub}

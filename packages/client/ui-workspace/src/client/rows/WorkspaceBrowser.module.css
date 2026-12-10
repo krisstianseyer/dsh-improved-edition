@@ -692,3 +692,61 @@
     background: var(--dsw-alias-interactive-bg-hover);
   }
 }
+
+/* Glyph/color editor: labeled sections over wrapped swatch grids. */
+.glyphSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+
+.glyphSectionLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.glyphGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.glyphOption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.glyphOption[aria-pressed='true'] {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.colorSwatch {
+  width: 26px;
+  height: 26px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.colorSwatch[aria-pressed='true'] {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glyphOption:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}

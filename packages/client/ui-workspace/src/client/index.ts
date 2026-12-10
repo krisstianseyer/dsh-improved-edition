@@ -1,4 +1,4 @@
-import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular, IconSparkleRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 /**
@@ -49,6 +49,7 @@ import {
   type SessionArchiveConfirmInjected, type SessionArchiveConfirmRequest,
   type RenameSessionInjected, type RowToast, type RowToastInjected, type RowToastState, type SessionRenameDialogInjected,
   type DeleteSessionInjected, type SessionDeleteConfirmInjected, type SessionDeleteConfirmRequest,
+  type GlyphPickerInjected, type GlyphRequest, type OrganizationNodeKind,
   type WorkspaceActionRequest, type SessionIdInjected, type WorkspaceBrowserInjected, type WorkspacePickerInjected,
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
@@ -57,6 +58,7 @@ import { createWorkspaceViewStore } from './stores.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
 import { SessionDeleteConfirmDialog } from './session-actions/DeleteSession.tsx'
+import { GlyphPicker } from './session-actions/GlyphPicker.tsx'
 import { derive } from './session-actions/derived.ts'
 import { registerSessionMenus } from './session-actions/context-menus.tsx'
 import { PinSessionRowButton } from './session-actions/PinSession.tsx'
@@ -229,6 +231,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const renameRequest = derive(shortcutControls.state, state => state.renameTarget)
   const archiveRequest = createSnapshotStore<SessionArchiveConfirmRequest | null>(null)
   const deleteRequest = createSnapshotStore<SessionDeleteConfirmRequest | null>(null)
+  const glyphRequest = createSnapshotStore<GlyphRequest | null>(null)
   const requestSessionRename = shortcutControls.rename
   const unarchiveSession = (sessionId: SessionId): void => {
     uiWorkspace.unarchiveSession(sessionId).catch((reason: unknown) => {
@@ -304,6 +307,27 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     settleSessionDelete: () => { deleteRequest.set(null) },
     deleteSession: sessionId => uiWorkspace.deleteSession(sessionId),
   })
+  const openGlyph = (
+    kind: OrganizationNodeKind, id: string, title: string, glyph?: string, color?: string,
+  ): void => {
+    glyphRequest.set({
+      kind, id, title,
+      ...(glyph === undefined ? {} : { glyph }),
+      ...(color === undefined ? {} : { color }),
+    })
+  }
+  const requestSessionGlyph = (sessionId: SessionId, displayTitle: string): void => {
+    const meta = organization?.state.getSnapshot().organization.sessionMeta.find(entry => entry.sessionId === sessionId)
+    openGlyph('session', sessionId, displayTitle, meta?.glyph, meta?.color)
+  }
+  const glyphInjected = (): GlyphPickerInjected => ({
+    hooks: { glyphRequest },
+    settleGlyph: () => { glyphRequest.set(null) },
+    setGlyph: async (request, patch) => {
+      if (organization === undefined) throw new Error('organization is unavailable')
+      await organization.setGlyph({ kind: request.kind, id: request.id, ...patch })
+    },
+  })
   const forkInjected = (): ForkSessionInjected => ({
     forkSession: (sessionId) => {
       uiWorkspace.forkSession(sessionId, (childId) => {
@@ -353,6 +377,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   ctx.slots.inject('contextMenu.icon', function* () {
     for (const [key, Icon] of Object.entries({
       'workspace.rename': IconEditOutlineRegular, 'workspace.delete': IconTrashOutlineRegular,
+      'workspace.appearance': IconSparkleRegular,
       'workspace.pin': IconPinOutlineRegular, 'workspace.unpin': IconPinFillRegular,
       'workspace.archive': IconArchiveOutlineRegular, 'workspace.unarchive': IconUnarchiveOutlineRegular,
       'workspace.fork': IconBranchOutlineRegular, 'workspace.copy': IconCopyOutlineRegular,
@@ -364,6 +389,19 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     resolve: ({ workspaceId, displayTitle }) => ctx.remoteAccess.source('workspace', workspaceId, 'workspace/rename').getSnapshot()
       ? [{ id: 'rename', label: ctx.locale.bind(NS)('rename'), icon: { key: 'workspace.rename' }, run: () => { requestWorkspaceAction(workspaceId, displayTitle, 'rename') } }] : [],
   }), 'workspace: rename menu action')
+  ctx.effect(() => ctx.contextMenus.register({
+    id: 'workspace.appearance', target: 'workspace', order: 250,
+    observe: () => [ctx.locale, ...(organization === undefined ? [] : [organization.state])],
+    resolve: ({ workspaceId, displayTitle }) => {
+      if (!ctx.remoteAccess.source('workspace', workspaceId, 'workspace/rename').getSnapshot()) return []
+      const meta = organization?.state.getSnapshot().organization.workspaceMeta
+        .find(entry => entry.workspaceId === workspaceId)
+      return [{
+        id: 'appearance', label: ctx.locale.bind(NS)('glyph.title'), icon: { key: 'workspace.appearance' },
+        run: () => { openGlyph('workspace', workspaceId, displayTitle, meta?.glyph, meta?.color) },
+      }]
+    },
+  }), 'workspace: appearance menu action')
   ctx.effect(() => ctx.contextMenus.register({
     id: 'workspace.delete', target: 'workspace', order: 300,
     resolve: ({ workspaceId, displayTitle }) => ctx.remoteAccess.source('workspace', workspaceId, 'workspace/delete').getSnapshot()
@@ -432,6 +470,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     fileSession: async (workspaceId, sessionId, folderId) => {
       await organization?.placeSession(workspaceId, sessionId, folderId)
     },
+    customizeFolder: (folder) => { openGlyph('folder', folder.folderId, folder.title, folder.glyph, folder.color) },
     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
   })
@@ -466,6 +505,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   registerSessionMenus(ctx, {
     ...pinInjected(), ...archiveInjected(), ...renameInjected(), ...forkInjected(), ...sessionIdInjected(),
     requestSessionDelete: deleteInjected().requestSessionDelete,
+    requestSessionGlyph,
     markSession,
   })
   ctx.slots.inject('sidebar.workspaces.session.row.action', function* () {
@@ -484,6 +524,9 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     yield ctx.slots.register({
       name: 'shell.overlay', id: 'workspace.session-delete', locale: NS, inject: deleteInjected,
     }, SessionDeleteConfirmDialog)
+    yield ctx.slots.register({
+      name: 'shell.overlay', id: 'workspace.glyph', locale: NS, inject: glyphInjected,
+    }, GlyphPicker)
     yield ctx.slots.register({
       name: 'shell.overlay', id: 'workspace.row-toast', inject: rowToastInjected,
       children: { 'workspace.toast': { kind: 'keyed', scope: 'root' } },

@@ -487,3 +487,12 @@
     transition: none;
   }
 }
+
+/* Chosen Sessions carry a curated glyph before their title. */
+.sessionGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+  color: var(--dsw-alias-label-secondary);
+}
