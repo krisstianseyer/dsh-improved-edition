@@ -42,7 +42,9 @@ import {
   owningParentFolder, pinCurrentBlank, reconcileManualOrder, sessionMemberIds, UNGROUPED_KEY,
 } from '../tree.ts'
 import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
-import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
+import {
+  FLAT_SESSION_ORDER_KEY, type SavedWorkspaceView, type SessionGroupBy, type SessionQuickFilter,
+} from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
 
@@ -58,6 +60,8 @@ const EMPTY_ORGANIZATION: OrganizationState = {
   error: null,
 }
 const useEmptyOrganization: SnapshotSelectorHook<OrganizationState> = selector => selector(EMPTY_ORGANIZATION)
+/** No saved views before the user saves one. */
+const EMPTY_SAVED_VIEWS: readonly SavedWorkspaceView[] = []
 /** Pause between the latest keystroke and a Host content-search request. */
 const SEARCH_DEBOUNCE_MS = 250
 /** `session.search` wire bound, measured in JavaScript UTF-16 code units. */
@@ -213,6 +217,91 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
         </Tooltip>
       )}
     />
+  )
+}
+
+/**
+ * Quick-filter chips and the saved-view menu above the Session list. A saved
+ * view stores the quick filter together with archived-row visibility.
+ */
+function FilterBar({ quickFilter, archivedFilter, savedViews, onQuickFilter, onSaveView, onApplyView, onDeleteView, t }: {
+  quickFilter: SessionQuickFilter
+  archivedFilter: ArchivedFilter
+  savedViews: readonly SavedWorkspaceView[]
+  onQuickFilter: (filter: SessionQuickFilter) => void
+  onSaveView: (view: SavedWorkspaceView) => void
+  onApplyView: (view: SavedWorkspaceView) => void
+  onDeleteView: (id: string) => void
+  t: WorkspaceBrowserProps['t']
+}) {
+  const [open, setOpen] = useState(false)
+  const closeViews = useCallback((): void => { setOpen(false) }, [])
+  const filterLabel = (filter: SessionQuickFilter): string =>
+    filter === 'running' ? t('filters.running') : filter === 'unread' ? t('filters.unread') : t('filters.all')
+  const archivedLabel = archivedFilter === 'show'
+    ? t('viewOptions.showArchived')
+    : archivedFilter === 'only' ? t('viewOptions.onlyArchived') : undefined
+  const currentLabel = `${filterLabel(quickFilter)}${archivedLabel === undefined ? '' : ` · ${archivedLabel}`}`
+  const saveVisible = quickFilter !== 'all' || archivedFilter !== 'default'
+  const selectView = useCallback((id: string): void => {
+    setOpen(false)
+    if (id === 'save') {
+      onSaveView({
+        id: `${quickFilter}:${archivedFilter}`,
+        label: currentLabel,
+        quickFilter,
+        archivedFilter,
+      })
+      return
+    }
+    const saved = savedViews.find(view => `apply:${view.id}` === id)
+    if (saved !== undefined) onApplyView(saved)
+    const removed = savedViews.find(view => `delete:${view.id}` === id)
+    if (removed !== undefined) onDeleteView(removed.id)
+  }, [archivedFilter, currentLabel, onApplyView, onDeleteView, onSaveView, quickFilter, savedViews])
+  const items = [
+    ...savedViews.map(view => ({ id: `apply:${view.id}`, label: view.label })),
+    ...savedViews.length > 0 ? [{ type: 'separator' as const, id: 'saved-separator' }] : [],
+    ...saveVisible ? [{ id: 'save', label: t('filters.save') }] : [],
+    ...savedViews.map(view => ({
+      id: `delete:${view.id}`, label: `${t('filters.delete')}: ${view.label}`, danger: true,
+    })),
+  ]
+  return (
+    <div className={css.filterBar} role="group" aria-label={t('filterBy.label')}>
+      {(['all', 'running', 'unread'] as const).map(filter => (
+        <button
+          key={filter}
+          type="button"
+          className={clsx(css.filterChip, quickFilter === filter && css.filterChipActive)}
+          aria-pressed={quickFilter === filter}
+          onClick={() => { onQuickFilter(filter) }}
+        >
+          {filterLabel(filter)}
+        </button>
+      ))}
+      {items.length > 0 && (
+        <Menu
+          open={open}
+          onClose={closeViews}
+          items={items}
+          onSelect={selectView}
+          align="end"
+          dense
+          portal
+          anchor={(
+            <button
+              type="button"
+              className={css.filterChip}
+              aria-label={t('filters.views')}
+              onClick={() => { setOpen(value => !value) }}
+            >
+              {t('filters.views')}
+            </button>
+          )}
+        />
+      )}
+    </div>
   )
 }
 
@@ -1034,6 +1123,23 @@ export function WorkspaceBrowser({
   // Persisted view blobs written before the archived filter existed rehydrate
   // without the field; they read as the default hide-archived view.
   const archivedFilter = useStore(s => s.archivedFilter ?? 'default')
+  const quickFilter = useStore(s => s.quickFilter ?? 'all')
+  const savedViews = useStore(s => s.savedViews ?? EMPTY_SAVED_VIEWS)
+  const filterStatuses = useSessionStatus(s => s)
+  // A quick filter narrows the same list every body derives from: matching
+  // Sessions keep their Workspace/folder placement, others disappear.
+  const filteredList = useMemo<SessionListState>(() => {
+    if (quickFilter === 'all') return list
+    const matches = (id: SessionId): boolean => {
+      const status = filterStatuses.get(id)
+      return quickFilter === 'running' ? status?.running === true : status?.completionUnread === true
+    }
+    return {
+      ...list,
+      ids: list.ids.filter(matches),
+      byId: Object.fromEntries(Object.entries(list.byId).filter(([id]) => matches(id as SessionId))),
+    }
+  }, [filterStatuses, list, quickFilter])
   const groupExpansion = useStore(s => s.groupExpansion)
   const sessionOrderByAccount = useStore(s => s.sessionOrderByAccount)
   // Archived sessions are not openable: the row stays visible under the
@@ -1435,6 +1541,19 @@ export function WorkspaceBrowser({
         />
       </div>
 
+      {wide && normalizedQuery === '' && (
+        <FilterBar
+          quickFilter={quickFilter}
+          archivedFilter={archivedFilter}
+          savedViews={savedViews}
+          onQuickFilter={actions.setQuickFilter}
+          onSaveView={actions.saveView}
+          onApplyView={actions.applyView}
+          onDeleteView={actions.deleteView}
+          t={t}
+        />
+      )}
+
       {wide && groupBy !== 'flat' && normalizedQuery === '' && organizationState.state === 'ready' && (
         <WorkspaceSwitcher
           workspaces={orderedWorkspaces}
@@ -1488,12 +1607,12 @@ export function WorkspaceBrowser({
               <FlatList
                 useSessionAccess={useSessionAccess}
                 usePanelInfo={usePanelInfo}
-                list={list}
-                sessionIds={orderedFlatSessionIds}
+                list={filteredList}
+                sessionIds={orderedFlatSessionIds.filter(id => filteredList.byId[id] !== undefined)}
                 rowState={rowState}
                 onLeaveArchivedOnly={leaveArchivedOnly}
                 workspaceReady={workspaceReady}
-                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}`}
+                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${quickFilter}`}
                 useSessionStatus={useSessionStatus}
                 open={guardedOpen}
                 onSessionRenameRequest={requestSessionRename}
@@ -1512,7 +1631,7 @@ export function WorkspaceBrowser({
                 useSessionAccess={useSessionAccess}
                 useWorkspaceAccess={useWorkspaceAccess}
                 usePanelInfo={usePanelInfo}
-                list={list}
+                list={filteredList}
                 shortcuts={shortcuts}
                 useSessionStatus={useSessionStatus}
                 onSessionRenameRequest={requestSessionRename}
@@ -1526,7 +1645,7 @@ export function WorkspaceBrowser({
                 fileSession={fileSession}
                 workspaceReady={workspaceReady}
                 nestWorkspaces={groupBy === 'workspace-tree'}
-                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}`}
+                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${quickFilter}`}
                 groupExpansion={groupExpansion}
                 setGroupExpanded={actions.setGroupExpanded}
                 setSessionOrder={saveSessionOrder}

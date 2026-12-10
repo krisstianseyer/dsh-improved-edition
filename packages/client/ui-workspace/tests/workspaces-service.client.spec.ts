@@ -1755,7 +1755,7 @@ describe('UiWorkspaceService', () => {
 
     b.sessions.delete.mockResolvedValueOnce({
       ok: false,
-      error: { code: 'session/in-use', message: 'still open', details: {} },
+      error: new RemoteError('gateway/internal', 'still open', {}),
     })
     await expect(b.uiWorkspace.deleteSession(sid('other'))).rejects.toThrow('still open')
   })

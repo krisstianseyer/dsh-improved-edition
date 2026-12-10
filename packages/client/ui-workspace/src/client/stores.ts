@@ -17,6 +17,15 @@ export const FLAT_SESSION_ORDER_KEY = '__flat_session_order__'
 export type SessionGroupBy = 'workspace' | 'workspace-tree' | 'flat'
 /** Session order: saved manual positions or current recency. */
 export type SessionOrderBy = 'manual' | 'updated'
+/** Session rows a quick filter keeps: every row, those running, or those with unread completion. */
+export type SessionQuickFilter = 'all' | 'running' | 'unread'
+/** One named combination of the quick filter and archived-row visibility. */
+export interface SavedWorkspaceView {
+  readonly id: string
+  readonly label: string
+  readonly quickFilter: SessionQuickFilter
+  readonly archivedFilter: ArchivedFilter
+}
 
 /** Workspace browser viewing state persisted across surface remounts and reloads. */
 type WorkspaceViewState = {
@@ -28,6 +37,10 @@ type WorkspaceViewState = {
   sessionOrderByAccount: Record<string, string[]>
   /** Archived-row visibility; omitted in pre-filter v5 snapshots and read as 'default'. */
   archivedFilter?: ArchivedFilter
+  /** Quick-filter selection; omitted in older snapshots and read as 'all'. */
+  quickFilter?: SessionQuickFilter
+  /** Named filter combinations the user saved. */
+  savedViews?: SavedWorkspaceView[]
 }
 
 type SessionOrderSource = {
@@ -73,6 +86,10 @@ type WorkspaceViewActions = {
     source: SessionOrderSource,
   ) => void
   setArchivedFilter: (draft: WorkspaceViewState, filter: ArchivedFilter) => void
+  setQuickFilter: (draft: WorkspaceViewState, filter: SessionQuickFilter) => void
+  saveView: (draft: WorkspaceViewState, view: SavedWorkspaceView) => void
+  applyView: (draft: WorkspaceViewState, view: SavedWorkspaceView) => void
+  deleteView: (draft: WorkspaceViewState, id: string) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -94,6 +111,8 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       groupExpansion: {},
       sessionOrderByAccount: {},
       archivedFilter: 'default',
+      quickFilter: 'all',
+      savedViews: [],
     }),
     persist: 'dsh.workspace.view.v5',
     actions: {
@@ -144,6 +163,17 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
         }
       },
       setArchivedFilter: (d, filter: ArchivedFilter) => { d.archivedFilter = filter },
+      setQuickFilter: (d, filter) => { d.quickFilter = filter },
+      saveView: (d, view) => {
+        d.savedViews = [...(d.savedViews ?? []).filter(saved => saved.label !== view.label), view]
+      },
+      applyView: (d, view) => {
+        d.quickFilter = view.quickFilter
+        d.archivedFilter = view.archivedFilter
+      },
+      deleteView: (d, id) => {
+        d.savedViews = (d.savedViews ?? []).filter(saved => saved.id !== id)
+      },
     },
   })
 }

@@ -897,6 +897,42 @@ describe('WorkspaceBrowser', () => {
     expectVisible(8)
   })
 
+  it('filters rows by running and unread state and reapplies a saved view', () => {
+    const items = [summary('busy', 30), summary('unread', 20), summary('quiet', 10)]
+    const b = mount({
+      useSessions: hook(sessionState(items)),
+      useWorkspaces: hook(workspaceState([workspace('alpha', items.map(item => item.id))])),
+      useSessionStatus: hook<SessionStatusSnapshot>(new Map([
+        [sid('busy'), { running: true, pendingInteraction: undefined, completionUnread: false, completionFailed: false }],
+        [sid('unread'), { running: false, pendingInteraction: undefined, completionUnread: true, completionFailed: false }],
+      ])),
+    })
+    fireEvent.click(screen.getByText('alpha'))
+    const names = () => screen.getAllByRole('treeitem')
+      .filter(row => row.getAttribute('aria-expanded') === null)
+      .map(row => row.querySelector('[class*="title"]')?.textContent ?? '')
+    expect(names()).toEqual(['busy', 'unread', 'quiet'])
+
+    fireEvent.click(screen.getByRole('button', { name: '运行中' }))
+    expect(names()).toEqual(['busy'])
+    fireEvent.click(screen.getByRole('button', { name: '未读' }))
+    expect(names()).toEqual(['unread'])
+
+    fireEvent.click(screen.getByRole('button', { name: '已保存视图' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '保存当前视图' }))
+    fireEvent.click(screen.getByRole('button', { name: '全部' }))
+    expect(names()).toEqual(['busy', 'unread', 'quiet'])
+
+    fireEvent.click(screen.getByRole('button', { name: '已保存视图' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '未读' }))
+    expect(names()).toEqual(['unread'])
+    expect(b.store.getSnapshot().quickFilter).toBe('unread')
+
+    fireEvent.click(screen.getByRole('button', { name: '已保存视图' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '删除视图: 未读' }))
+    expect(b.store.getSnapshot().savedViews).toEqual([])
+  })
+
   it('keeps the raised row count, not the Session, when a new Session pushes it down', () => {
     const items = Array.from({ length: 12 }, (_, index) => summary(`session-${index + 1}`, 20 - index))
     const b = mount({
