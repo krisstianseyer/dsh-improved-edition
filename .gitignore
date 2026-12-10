@@ -6,6 +6,10 @@ apps/desktop/*.p12
 node_modules/
 .tools/
 lib/
+# The server packaging scripts keep modules under scripts/lib, which the generic
+# build-output rule above would otherwise exclude from the repository.
+!apps/server/scripts/lib/
+!apps/server/scripts/lib/**
 *.tsbuildinfo
 pnpm-debug.log
 .pnpm-store/
@@ -60,3 +64,5 @@ native/system/test/bin/
 
 # Local release builds
 /releases/
+
+
