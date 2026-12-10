@@ -38,6 +38,10 @@ import { SettingsRoot } from './SettingsRoot.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
 import type { DesktopUpdateBridge, DesktopUpdateScheduleState } from '../types.ts'
 import { UpdateScheduleRow, type UpdateScheduleInjected } from './UpdateScheduleRow.tsx'
+import { ModelScheduleCard } from './ModelScheduleCard.tsx'
+import {
+  MODEL_SCHEDULE_NS, ModelScheduleCardController, type ModelScheduleSettings,
+} from './model-schedule-card-controller.ts'
 import { DesktopChannelSource, type DesktopChannelSnapshot } from './desktop-channel-source.ts'
 import { DesktopChannelRow, DesktopChannelToast } from './DesktopChannelRow.tsx'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
@@ -60,6 +64,8 @@ export type {
   GeneralSectionComponentProps,
 } from './GeneralSection.tsx'
 export type { SettingsDocumentActionInjected, SettingsDocumentActionProps } from './SettingsDocumentAction.tsx'
+export type { ModelScheduleCardProps } from './ModelScheduleCard.tsx'
+export type { ModelScheduleCardInjected } from './model-schedule-card-controller.ts'
 export type { SettingsDocumentState } from './settings-document-store.ts'
 export { SettingsDocumentStore } from './settings-document-store.ts'
 export type { SettingsKey } from './locales.ts'
@@ -79,7 +85,7 @@ const NS = 'settings'
  * ui-settings' apply, whose activation order relative to this one is NOT
  * constrained; registrations depend on their slots through `slots.inject()`.
  */
-export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.settings', 'configForms', 'shortcuts', 'modules', 'remoteAccess']
+export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.settings', 'remote.models', 'configForms', 'shortcuts', 'modules', 'remoteAccess']
 
 /**
  * Register the `settings` dictionaries, the chrome content, and the General
@@ -102,6 +108,17 @@ export function apply(ctx: ClientContext): void {
       },
     }),
   }, DeveloperToolsRow))
+  // Automatic model switching owns its rows on the Host's `model-schedule`
+  // namespace; a deployment that does not serve it shows no trace of the card.
+  const modelScheduleCard = new ModelScheduleCardController(
+    ctx.configForms.get<ModelScheduleSettings>(MODEL_SCHEDULE_NS),
+    ctx,
+  )
+  ctx.effect(() => () => { modelScheduleCard.dispose() }, 'ui-settings-general: model schedule form')
+  ctx.effect(() => ctx.configForms.whileServed([MODEL_SCHEDULE_NS], () => ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item', id: 'model-schedule', order: 14, locale: NS,
+    inject: () => modelScheduleCard.inject(),
+  }, ModelScheduleCard))), 'ui-settings-general: model schedule rows')
   // Version information follows the core preferences; Desktop binds hidden 5-click channel unlock.
   const inactiveChannel = createSnapshotStore<DesktopChannelSnapshot>({ failed: false })
   let channel: DesktopChannelSource | undefined

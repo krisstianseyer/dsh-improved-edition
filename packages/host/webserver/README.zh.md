@@ -56,6 +56,22 @@ kind: "package-reference"
 
 `ctx.webServer.protocol` 读出所绑定监听是 `'http:'` 还是 `'https:'`，因此按传输层制定请求策略（会话 Cookie 的 `Secure` 属性、来源检查）的插件只需读一个源自配置的值，无需检查 socket，也无需信任转发头。客户端仍会校验你提供的证书：本载体不附带信任库、不做 HTTP 到 HTTPS 的重定向，也不发送 HSTS 头。
 
+可选的 `listeners` 数组在更多端点上提供同一个应用，这就是一个部署同时应答 Tailscale 地址与局域网地址的方式：
+
+```yaml
+- name: '@deepseek-ai/dsh-host-webserver'
+  config:
+    host: 127.0.0.1
+    port: 3080
+    listeners:
+      - host: 100.64.0.5
+        port: 3080
+      - host: 192.168.1.20
+        port: 3080
+```
+
+每个条目以明文 HTTP 绑定一个具体的本机接口地址；主 `host`、`port` 与 `tls` 仍然拥有 TLS，Web profile 的命令行 `--host`/`--listen` 设置同一组值。所有端点共享一套路由表、一组已准入的 Peer、一个升级处理器与一次处置。`getOrigins()` 以主端点打头返回全部已绑定来源，而 `port`、`protocol`、`host` 与 `getOrigin()` 继续报告主端点，`getListenerHosts()`/`getListenerPorts()` 在绑定前报告配置的端点。准入不变：Connection 的 Host 围栏接受接受该 socket 的端点字面量，因此浏览器直接访问次要端点无需 `trustedHosts` 条目，其他 authority 仍需要。Web profile 下 `webserver/entry-url` 按每个来源各触发一次，因此启动时为每个端点各打印一条 URL。
+
 ### 注册路由
 
 WebServer 事件以发起它的 WebServer 为 Cordis subject。普通监听器仅接收相同 `webServer` isolation 中的事件；`{ global: true }` 明确跳过此过滤。请求处理、页面注入和入口 URL 收集均遵循此规则。自定义发起者也必须把自己的 WebServer 实例作为 subject 传入。

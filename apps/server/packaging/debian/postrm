@@ -1,0 +1,20 @@
+#!/bin/sh
+# Remove state only for `apt purge`; an ordinary remove keeps /etc/dsh and /var/lib/dsh.
+set -e
+
+systemctl daemon-reload >/dev/null 2>&1 || true
+
+case "$1" in
+  purge)
+    rm -rf /var/lib/dsh
+    rm -rf /etc/dsh
+    if getent passwd dsh >/dev/null 2>&1; then
+      userdel dsh >/dev/null 2>&1 || true
+    fi
+    if getent group dsh >/dev/null 2>&1; then
+      groupdel dsh >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
+
+exit 0

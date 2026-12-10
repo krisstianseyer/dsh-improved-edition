@@ -63,6 +63,7 @@ export const apply = ctx => globalThis.__webStartupApply(ctx)
     "    host: !!js ctx.webStartup.host ?? '127.0.0.1'",
     '    openBrowser: !!js ctx.webStartup.openBrowser',
     '    port: !!js ctx.webStartup.port ?? 3080',
+    '    listeners: !!js ctx.webStartup.listeners',
     '    publicUrl: !!js ctx.webStartup.publicUrl',
     '    trustedHosts: !!js ctx.webStartup.trustedHosts',
     '    tls: !!js ctx.webStartup.tls',
@@ -108,6 +109,7 @@ describe('web command-line provider', () => {
       host: '127.0.0.1',
       openBrowser: false,
       port: 8080,
+      listeners: [],
       trustedHosts: ['lab.internal', 'lab-2.internal', '10.0.0.9'],
       tls: { certFile: 'fullchain.pem', keyFile: 'private-key.pem' },
     })
@@ -127,11 +129,12 @@ describe('web command-line provider', () => {
 
   it('leaves deployment values to each consumer when flags omit them', async () => {
     const { values, observed } = await bootProvider([])
-    expect(values).toEqual({ openBrowser: true, trustedHosts: [] })
+    expect(values).toEqual({ openBrowser: true, listeners: [], trustedHosts: [] })
     expect(observed.readerConfig).toEqual({
       host: '127.0.0.1',
       openBrowser: true,
       port: 3080,
+      listeners: [],
       trustedHosts: [],
     })
   })
@@ -162,6 +165,7 @@ describe('web command-line provider', () => {
     ])
     expect(values).toEqual({
       openBrowser: true,
+      listeners: [],
       publicUrl: 'https://web.example/ui',
       trustedHosts: ['lab.internal'],
     })
@@ -169,6 +173,7 @@ describe('web command-line provider', () => {
       host: '127.0.0.1',
       openBrowser: true,
       port: 3080,
+      listeners: [],
       publicUrl: 'https://web.example/ui',
       trustedHosts: ['lab.internal'],
     })
@@ -193,3 +198,6 @@ describe('web command-line provider', () => {
     expect(observed.exits).toEqual([1])
   })
 })
+
+
+

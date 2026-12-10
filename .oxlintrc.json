@@ -32,6 +32,7 @@
     "packages/client/tsdown.client.ts" // Shared client build preset, also outside a TypeScript program.
   ],
   "overrides": [
+
     {
       // Shared strict type-aware rules. Source/test differences stay in the short overrides below.
       "files": [
@@ -407,3 +408,6 @@
     },
   ]
 }
+
+
+

@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/model-schedule/README.md
+/:
+  en: b178a8cce0f20fdd
+  zh: d4791c8d25f1d60d
+/deepseek-ai-dsh-llm-model-schedule:
+  en: 6b4d6dc56bde02c3
+  zh: 5523ed97b53790c6
+/deepseek-ai-dsh-llm-model-schedule/summary:
+  en: 0aa4084df466ddbb
+  zh: 9db322a9079a8801
+/deepseek-ai-dsh-llm-model-schedule/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 69ac4549b9c62930
+/deepseek-ai-dsh-llm-model-schedule/use-this-package:
+  en: c0e3ed4280b158b8
+  zh: c4e96ced53befbc7
+/deepseek-ai-dsh-llm-model-schedule/use-this-package/the-service:
+  en: d491073f8f7a6162
+  zh: 0854e1680fa541c0
+/deepseek-ai-dsh-llm-model-schedule/use-this-package/editable-settings:
+  en: f0e53e749764f272
+  zh: e88954ef393ef3f6
+/deepseek-ai-dsh-llm-model-schedule/understand-the-implementation:
+  en: 42b15ac6321706aa
+  zh: 6eb78656420aa552
+/deepseek-ai-dsh-llm-model-schedule/understand-the-implementation/hook-choice:
+  en: a0baf37aadbc2dcc
+  zh: 8e15b07b1ebc3194
+/deepseek-ai-dsh-llm-model-schedule/understand-the-implementation/validation-limit:
+  en: 3382c694ac3fab75
+  zh: 6bcd536c0709e33d
+/deepseek-ai-dsh-llm-model-schedule/understand-the-implementation/source-map:
+  en: 79bda0fbb2632c2f
+  zh: 9a9b13f54406d5b8
+/deepseek-ai-dsh-llm-model-schedule/further-exploration:
+  en: 8411100558e0e983
+  zh: 7eb4fbf00189ec09
+/deepseek-ai-dsh-llm-model-schedule/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-llm-model-schedule/model-experience/scheduled-route-selection:
+  en: 1ab31140f4f8042b
+  zh: 21b35b90e559b5bb
+/deepseek-ai-dsh-llm-model-schedule/model-experience/scheduled-route-selection/what-the-model-sees:
+  en: 8dda74eef00ab437
+  zh: 17b074ed4aab7a7f
+/deepseek-ai-dsh-llm-model-schedule/model-experience/scheduled-route-selection/token-effect:
+  en: f2f454e5108fa7a3
+  zh: 93176039828f2a50
+/deepseek-ai-dsh-llm-model-schedule/model-experience/scheduled-route-selection/kv-cache-effect:
+  en: a4c16a38bbd8bd0e
+  zh: 8059d43967f00daf
+/deepseek-ai-dsh-llm-model-schedule/known-limitations-and-deferred-work:
+  en: eb1eee666c73052d
+  zh: a16c6c165b811d1a
+/deepseek-ai-dsh-llm-model-schedule/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: ec8a5a2380ae1fd6

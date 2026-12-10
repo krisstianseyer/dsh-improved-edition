@@ -8,7 +8,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ClientRequest, RpcId as RpcIdType } from './rpc.ts'
 import { clientRequestSchema } from './rpc-schema.ts'
 import { bridge } from './http-bridge.ts'
-import { isRemoteAuthority, isTrustedApiRequest } from './api-request-trust.ts'
+import { isRemoteAuthority, isTrustedApiRequest, normalizeBindAddress } from './api-request-trust.ts'
 import { API_PATH } from './api-path.ts'
 import { Peer } from './peer.ts'
 import type { ConnectionAuthentication } from './authentication.ts'
@@ -132,7 +132,13 @@ export class HostConnectionService extends Service implements HostConnectionHand
   /** Check the deployment's request-source policy without credential verification. */
   private isTrustedRequest(request: ConnectionTrustRequest): boolean {
     const carrier = this.owner.get('webServer')
-    return isTrustedApiRequest(request, this.trustedHosts, carrier?.host, carrier?.protocol ?? 'http:')
+    // A server may bind several endpoints: accept the one that actually
+    // accepted this socket, not only the primary address, so a request that
+    // names another configured listener's literal passes the Host fence.
+    const localAddress = request.socket?.localAddress
+    const bindHost = localAddress === undefined ? carrier?.host : normalizeBindAddress(localAddress)
+    const protocol = request.socket?.encrypted === true ? 'https:' : carrier?.protocol ?? 'http:'
+    return isTrustedApiRequest(request, this.trustedHosts, bindHost, protocol)
   }
 
   /**
@@ -343,3 +349,4 @@ function assertFetchRoute(route: ConnectionFetchRoute): void {
     throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} repeats a method`)
   }
 }
+

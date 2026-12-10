@@ -34,9 +34,11 @@ function stageDist(): void {
 
 /** Web carrier without a network listener; address formatting follows production. */
 function fakeHttpServer(host = '127.0.0.1', protocol: 'http:' | 'https:' = 'http:'): WebServer {
-  const server: Pick<WebServer, 'host' | 'port' | 'protocol' | 'getOrigin' | 'registerFallback' | 'renderIndex'> = {
+  const server: Pick<WebServer, 'host' | 'port' | 'protocol' | 'getOrigin' | 'getListenerHosts' | 'getOrigins' | 'registerFallback' | 'renderIndex'> = {
     host, port: 4567, protocol,
     getOrigin() { return `${protocol}//${bindUrlHost(host) ?? ''}:${String(this.port)}` },
+    getListenerHosts() { return [host] },
+    getOrigins() { return [this.getOrigin()] },
     registerFallback: () => () => {},
     renderIndex: (html: string) => html,
   }
@@ -189,3 +191,4 @@ describe('web-app runtime glue', () => {
     expect(originalResolve()).toMatch(/dist[/\\]index\.html$/)
   })
 })
+

@@ -1,0 +1,26 @@
+[Unit]
+Description=DeepSeek Harness web server
+Documentation=https://github.com/deepseek-ai/deepseek-harness
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dsh
+Group=dsh
+WorkingDirectory=/var/lib/dsh
+EnvironmentFile=/etc/dsh/dsh.env
+# $DSH_LISTEN expands to the `--listen host:port` pairs detected at install time;
+# an empty value leaves the loopback listener the web profile creates by default.
+ExecStart=/opt/dsh/bin/dsh --profile web --no-open $DSH_LISTEN $DSH_EXTRA_ARGS
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+SyslogIdentifier=dsh-web
+# The bundled CLI runs model-requested commands, so only isolation that cannot break them is enabled.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

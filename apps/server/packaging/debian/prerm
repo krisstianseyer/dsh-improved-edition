@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stop and disable the web server before its files are removed.
+set -e
+
+case "$1" in
+  remove|purge|deconfigure)
+    systemctl stop dsh-web.service >/dev/null 2>&1 || true
+    systemctl disable dsh-web.service >/dev/null 2>&1 || true
+    ;;
+esac
+
+exit 0

@@ -1,0 +1,7 @@
+{
+  "comment": "WinSW is the Windows service wrapper that runs cmd.exe /c dsh.cmd, because a Node process cannot host the Service Control Manager protocol itself. The digest is pinned from the downloaded release asset.",
+  "version": "2.14.2",
+  "url": "https://github.com/winsw/winsw/releases/download/v2.14.2/WinSW-x64.exe",
+  "filename": "WinSW-x64.exe",
+  "sha256": "77bc980a0ad882ada588d7682ad4281fcdf4a540e6dd599e35d3a28d1f622448"
+}

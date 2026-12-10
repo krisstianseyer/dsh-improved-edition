@@ -197,15 +197,20 @@ export function apply(ctx: Context, config: Config): void {
   // The schema validates a present string; an explicit YAML `null` bypasses
   // the string transform and reaches here, meaning unset.
   const publicUrl = config.publicUrl ?? undefined
-  const boundHost = ctx.webServer.host
-  if (publicUrl === undefined && bindUrlHost(boundHost) === undefined) {
-    throw new Error(
-      `web-app: bind address ${JSON.stringify(boundHost)} carries an interface zone id, which no URL can express;`
-      + ' pass --public-url with the root browsers actually reach it through',
-    )
+  const listenerHosts = ctx.webServer.getListenerHosts()
+  for (const host of listenerHosts) {
+    if (publicUrl === undefined && bindUrlHost(host) === undefined) {
+      throw new Error(
+        `web-app: bind address ${JSON.stringify(host)} carries an interface zone id, which no URL can express;`
+        + ' pass --public-url with the root browsers actually reach it through',
+      )
+    }
   }
-  if (ctx.webServer.protocol === 'http:' && !isLoopbackHost(boundHost)) {
-    console.warn(`dsh web: listening on ${boundHost} over plain HTTP; restrict this port to a trusted proxy or network`)
+  for (const [index, host] of listenerHosts.entries()) {
+    const protocol = index === 0 ? ctx.webServer.protocol : 'http:'
+    if (protocol === 'http:' && !isLoopbackHost(host)) {
+      console.warn(`dsh web: listening on ${host} over plain HTTP; restrict this port to a trusted proxy or network`)
+    }
   }
   // The bind URL belongs to this host. Under SSH, the operator reaches it
   // through a local forwarding address that this process cannot derive.
@@ -235,7 +240,10 @@ export function apply(ctx: Context, config: Config): void {
     const announceReady = (): void => {
       if (lifetime.signal.aborted || ctx.get('webServer') === undefined || ANNOUNCED_ROOTS.has(ctx[Context.root])) return
       const entries: WebEntryUrl[] = []
-      ctx.emit(ctx.webServer, 'webserver/entry-url', appRootUrl(), entries)
+      const roots = publicUrl === undefined ? ctx.webServer.getOrigins() : [publicUrl]
+      for (const root of roots.length === 0 ? [appRootUrl()] : roots) {
+        ctx.emit(ctx.webServer, 'webserver/entry-url', root, entries)
+      }
       ANNOUNCED_ROOTS.add(ctx[Context.root])
       if (config.printUrl) {
         for (const entry of entries) console.log(`${entry.label}: ${entry.url}`)

@@ -1,0 +1,75 @@
+#!/bin/sh
+# Create the service account and the environment file, then start the web server.
+set -e
+
+USER_NAME=dsh
+GROUP_NAME=dsh
+STATE_DIR=/var/lib/dsh
+ENV_FILE=/etc/dsh/dsh.env
+NODE=/opt/dsh/node/bin/node
+DETECT=/opt/dsh/libexec/detect-listen.mjs
+PORT=3080
+password_generated=0
+
+if ! getent group "$GROUP_NAME" >/dev/null 2>&1; then
+  addgroup --system "$GROUP_NAME"
+fi
+if ! getent passwd "$USER_NAME" >/dev/null 2>&1; then
+  adduser --system --ingroup "$GROUP_NAME" --home "$STATE_DIR" --no-create-home --shell /usr/sbin/nologin "$USER_NAME"
+fi
+install -d -o "$USER_NAME" -g "$GROUP_NAME" -m 0700 "$STATE_DIR"
+
+install -d -m 0755 /etc/dsh
+[ -e "$ENV_FILE" ] || : > "$ENV_FILE"
+chown root:root "$ENV_FILE" 2>/dev/null || true
+chmod 0600 "$ENV_FILE"
+
+if ! grep -q '^DSH_HOME=' "$ENV_FILE"; then
+  sed -i '1i DSH_HOME=/var/lib/dsh' "$ENV_FILE"
+fi
+
+current_password=$(sed -n 's/^DSH_SERVER_PASSWORD=//p' "$ENV_FILE" | head -n 1)
+if [ -z "$current_password" ]; then
+  if command -v openssl >/dev/null 2>&1; then
+    current_password=$(openssl rand -base64 18)
+  else
+    current_password=$("$NODE" -e 'process.stdout.write(require("node:crypto").randomBytes(18).toString("base64"))')
+  fi
+  sed -i '/^DSH_SERVER_PASSWORD=/d' "$ENV_FILE"
+  printf 'DSH_SERVER_PASSWORD=%s\n' "$current_password" >> "$ENV_FILE"
+  password_generated=1
+fi
+
+current_listen=$(sed -n 's/^DSH_LISTEN=//p' "$ENV_FILE" | head -n 1)
+if [ -z "$current_listen" ]; then
+  current_listen=$("$NODE" "$DETECT" --port "$PORT" 2>/dev/null || true)
+  sed -i '/^DSH_LISTEN=/d' "$ENV_FILE"
+  if [ -n "$current_listen" ]; then
+    printf 'DSH_LISTEN=%s\n' "$current_listen" >> "$ENV_FILE"
+  fi
+fi
+
+systemctl daemon-reload >/dev/null 2>&1 || true
+systemctl enable dsh-web.service >/dev/null 2>&1 || true
+if systemctl is-active --quiet dsh-web.service; then
+  systemctl restart dsh-web.service >/dev/null 2>&1 || true
+else
+  systemctl start dsh-web.service >/dev/null 2>&1 || true
+fi
+
+url_host=$(printf '%s\n' "$current_listen" | sed -n 's/.*--listen \([^ :]*\):.*/\1/p' | head -n 1)
+if [ -z "$url_host" ]; then
+  url_host=127.0.0.1
+fi
+
+if [ "$password_generated" = 1 ]; then
+  printf '\nDeepSeek Harness server installed.\n'
+  printf '  Web UI:   http://%s:%s/\n' "$url_host" "$PORT"
+  printf '  Password: %s\n' "$current_password"
+  printf '  Settings: %s\n' "$ENV_FILE"
+  printf '  Rotate:   edit DSH_SERVER_PASSWORD in %s, then run systemctl restart dsh-web\n\n' "$ENV_FILE"
+else
+  printf '\nDeepSeek Harness server installed; the existing password in %s was kept.\n\n' "$ENV_FILE"
+fi
+
+exit 0

@@ -1,7 +1,7 @@
 /** Behavior of the /api browser-trust fence (rebinding + cross-site defense). */
 
 import { describe, expect, it } from 'vitest'
-import { assertTrustedAuthority, isTrustedApiRequest } from '../src/api-request-trust.ts'
+import { assertTrustedAuthority, isTrustedApiRequest, normalizeBindAddress } from '../src/api-request-trust.ts'
 
 function request(headers: Record<string, string | undefined>): { headers: Record<string, string | undefined> } {
   return { headers }
@@ -157,5 +157,18 @@ describe('isTrustedApiRequest', () => {
     expect(isTrustedApiRequest(request({ ...markers, host: 'bad host' }), [])).toBe(false)
     expect(isTrustedApiRequest(request({ ...markers, host: '127.0.0.999' }), [])).toBe(false)
     expect(isTrustedApiRequest(request({ ...markers, host: '128.0.0.1' }), [])).toBe(false)
+  })
+})
+
+
+describe('normalizeBindAddress', () => {
+  it('unwraps a dual-stack IPv4-mapped local address into the literal a browser writes', () => {
+    expect(normalizeBindAddress('::ffff:10.1.2.3')).toBe('10.1.2.3')
+    expect(normalizeBindAddress('::ffff:127.0.0.1')).toBe('127.0.0.1')
+  })
+
+  it('leaves IPv4 and native IPv6 literals untouched', () => {
+    expect(normalizeBindAddress('192.168.1.20')).toBe('192.168.1.20')
+    expect(normalizeBindAddress('fd7a:115c:a1e0::1')).toBe('fd7a:115c:a1e0::1')
   })
 })

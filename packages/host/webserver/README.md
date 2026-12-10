@@ -56,6 +56,22 @@ Set `compression: 'gzip'` to wrap eligible socket-backed responses without chang
 
 `ctx.webServer.protocol` reads `'http:'` or `'https:'` for the bound listener, so a plugin that keys request policy — a session cookie's `Secure` flag, an origin check — on the transport reads one configuration-derived value instead of inspecting sockets or trusting forwarded headers. Clients still verify the certificate you supplied: this carrier ships no trust store, no HTTP-to-HTTPS redirect, and no HSTS header.
 
+The optional `listeners` array serves the same application on further endpoints, which is how one deployment answers on a Tailscale address and a LAN address at once:
+
+```yaml
+- name: '@deepseek-ai/dsh-host-webserver'
+  config:
+    host: 127.0.0.1
+    port: 3080
+    listeners:
+      - host: 100.64.0.5
+        port: 3080
+      - host: 192.168.1.20
+        port: 3080
+```
+
+Each entry binds one concrete address of a local interface over plain HTTP; the primary `host`, `port`, and `tls` keep owning TLS, and `--host`/`--listen` set the same values from the Web profile command line. Every endpoint shares one route table, one set of admitted Peers, one upgrade handler, and one disposal. `getOrigins()` returns every bound origin primary first, while `port`, `protocol`, `host`, and `getOrigin()` keep reporting the primary endpoint, and `getListenerHosts()`/`getListenerPorts()` report the configured endpoints before binding. Admission is unchanged: Connection's Host fence accepts the literal of whichever endpoint accepted the socket, so a browser dialing a secondary endpoint passes without a `trustedHosts` entry, and any other authority still needs one. `webserver/entry-url` fires once per origin under the Web profile, so startup prints a URL per endpoint.
+
 ### Registering routes
 
 WebServer events use the emitting WebServer as their Cordis subject. Ordinary listeners receive events only from the same `webServer` isolation; `{ global: true }` explicitly opts out. This applies to request handling, page injection, and entry-URL collection. Custom emitters must pass their WebServer instance as the subject too.

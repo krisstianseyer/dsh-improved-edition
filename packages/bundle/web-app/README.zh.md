@@ -74,6 +74,14 @@ WebApp 拥有 `printUrl` 与 `openBrowser`。本组合启用 URL 打印，并把
 
 同时传入 `--tls-cert` 与 `--tls-key`，监听器便以 HTTPS 而非明文 HTTP 提供服务。两者各指定一个相对进程工作目录解析的文件：证书文件包含完整证书链，密钥文件为不带口令的 PEM 私钥。它们属于同一个设置——只提供一个会报用法错误，两个都不提供则保持明文 HTTP 默认值。文件缺失、不可读、为空，或不是有效的证书与密钥对时启动失败；绝不回退到 HTTP。监听器运行期间不会重新读取这些材料，因此更换证书需要重新加载监听器或重启进程。DSH 不签发、不续期也不监视任何证书：没有 ACME 客户端、没有自签名兜底，也没有重定向监听器。浏览器使用自己的信任库与主机名匹配，因此浏览器不信任的证书，或其 subject alternative name 未覆盖你所访问 authority 的证书，会在页面加载前失败。默认端口仍为 3080，且 `--tls-cert`/`--tls-key` 不跟随 `--public-url`：监听器的证书覆盖浏览器实际访问的 authority。TLS 不改变授权模型：Connection 仍认证每个请求并仍校验 Host/Origin，且只要接收请求的监听器提供 HTTPS，它所签发的会话 cookie 就带 `Secure`。
 
+重复传入 `--listen host:port` 可在更多本机地址上提供同一个应用，这正是同时经 Tailscale 与局域网访问的部署所需：
+
+```sh
+dsh --profile web --no-open --listen 100.64.0.5:3080 --listen 192.168.1.20:3080
+```
+
+每个 `--listen` 端点以明文 HTTP 绑定一个具体的 IPv4 或 IPv6 字面量（IPv6 需加方括号，如 `[fd7a::1]:3080`），与主监听器共享路由、Peer 与关闭流程，并在启动时打印各自的 URL。主 `--host`/`--port`/TLS 组合保持上述行为；通配的 `--listen` 地址会像通配 `--host` 一样被拒绝。Host/Origin 围栏接受接受该连接的端点字面量，因此直连次要地址无需 `--trusted-host`，而任何主机名或代理 authority 仍然需要。所有无 TLS 的非 loopback 端点都会在启动时告警，因为登录 token 与会话 Cookie 在那里是明文传输——请把这类端口限制在可信网络内，或在前方终止 TLS（`tailscale serve` 可为 tailnet 的 MagicDNS 名称终止 TLS，而无需 DSH 管理证书）。
+
 容器可以绑定其 Pod 地址，并公告前置的 ingress：
 
 ```sh
@@ -132,7 +140,7 @@ URL 行与浏览器交接都是就绪信号：监督方一观察到该行就发�
 |---|---|
 | [`src/index.ts`](src/index.ts) | `web-app` 粘合插件：dist 解析、公告应用 URL、bash 变量 |
 | [`src/public-url.ts`](src/public-url.ts) | 公告根的校验与尾斜杠归一化；供本地导入的叶子模块，不属于包 API |
-| [`src/startup.ts`](src/startup.ts) | `web-startup` 提供方：`--host`、`--port`、`--tls-cert`、`--tls-key`、`--public-url`、`--trusted-host`、`--no-open`、`--help` |
+| [`src/startup.ts`](src/startup.ts) | `web-startup` 提供方：`--host`、`--port`、`--tls-cert`、`--tls-key`、`--public-url`、`--trusted-host`、`--listen`、`--no-open`、`--help` |
 | [`cordis.patch.yml`](cordis.patch.yml) | Web patch：重述的基础值、Web 宿主行、浏览器名录、preset 注册表 |
 | [`presets/`](presets) | 每个随发行版交付的 preset（`standard`、`ptc`、`minimal`、`cordis`）各一条 `@deepseek-ai/dsh-agent-preset` 声明，各自一个补丁文件 |
 | [`tests/web-app.spec.ts`](tests/web-app.spec.ts) | dist index 锚定、公告 URL 发布与警告、bash 变量 |
@@ -241,3 +249,4 @@ preset 提供一条目录项。没有其他 skill 的会话还会收到目录的
 </details>
 
 Web 组合包含账号 Remote 控制器和账号设置页面。
+

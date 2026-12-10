@@ -167,6 +167,21 @@ export interface TlsConfig {
   keyFile: string
 }
 
+/**
+ * One additional listen endpoint of the same application. Every endpoint
+ * serves the identical route table, admission policy, and Peer set; only its
+ * bind address, port, and TLS material differ.
+ */
+export interface WebListenerConfig {
+  /**
+   * Bind address for this endpoint, under the same rules as {@link Config.host}:
+   * one concrete IPv4 or IPv6 literal of a local interface, never a wildcard.
+   */
+  host: string
+  /** Listen port for this endpoint; zero requests an OS-assigned port. */
+  port: number
+}
+
 /** Web server listen, TLS, and response-compression config. */
 export interface Config {
   /**
@@ -181,6 +196,16 @@ export interface Config {
   host: string
   /** Listen port; zero requests an OS-assigned port. */
   port: number
+  /**
+   * Further endpoints serving the same application beside the primary one, for
+   * a deployment reached through two networks at once — for example one
+   * Tailscale address and one LAN address. Each endpoint owns its own bind
+   * address, port, and TLS pair, and every endpoint admits requests through the
+   * same Host/Origin fence, so a non-loopback endpoint still needs its
+   * authority in Connection's `trustedHosts` or the browser is refused.
+   * @default []
+   */
+  listeners?: WebListenerConfig[]
   /**
    * Serve HTTPS with this certificate and key instead of plain HTTP. Both files
    * are read once, before the listener binds: an unreadable or empty file,
@@ -198,6 +223,11 @@ export interface Config {
   compressionThresholdBytes?: number
 }
 
+const WebListenerSchema: z<WebListenerConfig> = z.object({
+  host: z.transform(z.string(), concreteBindHost).required(),
+  port: z.natural().max(65535).required(),
+})
+
 const DEFAULT_COMPRESSION = 'none' as const
 const DEFAULT_COMPRESSION_LEVEL = 1
 const DEFAULT_COMPRESSION_THRESHOLD_BYTES = 1024
@@ -206,6 +236,13 @@ interface ResolvedConfig extends Config {
   compression: 'none' | 'gzip'
   compressionLevel: number
   compressionThresholdBytes: number
+}
+
+/** One endpoint the service binds, with its TLS pair resolved. */
+interface ResolvedListener {
+  host: string
+  port: number
+  tls?: TlsConfig | undefined
 }
 
 type NodeMiddleware = (
@@ -256,6 +293,21 @@ function notLiteralError(value: string): Error {
 function isWildcardAddress(parsed: ipaddr.IPv4 | ipaddr.IPv6): boolean {
   const parts = parsed instanceof ipaddr.IPv4 ? parsed.octets : parsed.parts
   return parts.every(part => part === 0)
+}
+
+/**
+ * Validate one configured bind address.
+ * @param value - configured host literal.
+ * @returns the value unchanged when it is a concrete local address.
+ * @throws when the value is no IP literal, or is the unspecified address.
+ */
+function concreteBindHost(value: string): string {
+  const parsed = parseIpLiteral(value)
+  if (parsed === undefined) throw notLiteralError(value)
+  if (isWildcardAddress(parsed)) {
+    throw new Error(`webserver: host ${JSON.stringify(value)} is an unspecified (wildcard) address, which is not supported: binding every interface would expose remote code execution to the network; bind one concrete IPv4 or IPv6 address of a local interface instead`)
+  }
+  return value
 }
 
 /**
@@ -431,15 +483,9 @@ async function writeResponse(res: ServerResponse, response: Response, head: bool
  */
 export class WebServer extends Service {
   static Config: z<Config> = z.object({
-    host: z.transform(z.string(), (value) => {
-      const parsed = parseIpLiteral(value)
-      if (parsed === undefined) throw notLiteralError(value)
-      if (isWildcardAddress(parsed)) {
-        throw new Error(`webserver: host ${JSON.stringify(value)} is an unspecified (wildcard) address, which is not supported: binding every interface would expose remote code execution to the network; bind one concrete IPv4 or IPv6 address of a local interface instead`)
-      }
-      return value
-    }).required(),
+    host: z.transform(z.string(), concreteBindHost).required(),
     port: z.natural().max(65535).required(),
+    listeners: z.array(WebListenerSchema).default([]),
     // An omitted object must not become `{}` and fail the required pair fields.
     tls: z.object({
       certFile: z.string().required(),
@@ -464,16 +510,26 @@ export class WebServer extends Service {
   private readonly tlsConnections = new Set<Duplex>()
   private readonly indexTaps: ((html: string) => string)[] = []
   private fallback: WebFallback | undefined
-  private server!: Server
+  /** The primary endpoint, kept for tests and consumers that address one socket. */
+  private server: Server | undefined
   private listenedPort: number | undefined
+  private boundOrigins: string[] = []
   private readonly gzip: NodeMiddleware | undefined
   private readonly tlsConfig: TlsConfig | undefined
+  private readonly listeners: readonly ResolvedListener[]
 
   constructor(ctx: Context, private config: Config) {
     super(ctx, 'webServer')
     const resolved = config as ResolvedConfig
     // Schemastery passes an explicit `tls: null` through; only a real object serves TLS.
     this.tlsConfig = resolved.tls ?? undefined
+    this.listeners = [
+      { host: resolved.host, port: resolved.port, tls: this.tlsConfig },
+      ...(resolved.listeners ?? []).map(listener => ({
+        host: listener.host,
+        port: listener.port,
+      })),
+    ]
     this.gzip = resolved.compression === 'gzip' ? createGzipMiddleware(resolved) : undefined
   }
 
@@ -509,6 +565,34 @@ export class WebServer extends Service {
     }
     if (this.listenedPort === undefined) throw new Error('webserver: origin read before the listener bound a port')
     return `${this.protocol}//${host}:${String(this.listenedPort)}`
+  }
+
+  /**
+   * Every bound endpoint's origin, primary first, in configuration order.
+   * Each origin names the bind address browsers dial directly; a request that
+   * names a non-loopback endpoint still needs that authority trusted by
+   * Connection.
+   * @returns one origin per bound listener; empty before binding.
+   */
+  getOrigins(): string[] {
+    return [...this.boundOrigins]
+  }
+
+  /**
+   * The configured bind addresses of every endpoint, primary first.
+   * @returns one host literal per configured listener, before and after binding.
+   */
+  getListenerHosts(): string[] {
+    return this.listeners.map(listener => listener.host)
+  }
+
+  /**
+   * The configured port of every endpoint, primary first; a zero entry asks the
+   * OS to choose.
+   * @returns one port per configured listener.
+   */
+  getListenerPorts(): number[] {
+    return this.listeners.map(listener => listener.port)
   }
 
   /**
@@ -665,108 +749,137 @@ export class WebServer extends Service {
       if (this.gzip === undefined) next()
       else this.gzip(req, res, next)
     }
-    const tls = this.tlsConfig
-    // Disposal waits for in-flight acquisition and closes any listener it produces.
-    await this.ctx.effect(async () => {
-      if (tls === undefined) {
-        this.server = createServer(listener)
-      } else {
-        const certFile = resolve(tls.certFile)
-        const keyFile = resolve(tls.keyFile)
-        const [cert, key] = await Promise.all([
-          readTlsFile('certFile', certFile),
-          readTlsFile('keyFile', keyFile),
-        ])
-        try {
-          this.server = createSecureServer({ cert, key }, listener)
-        } catch (error) {
-          throw new Error(`webserver: tls.certFile ${certFile} and tls.keyFile ${keyFile} are not a usable certificate and key pair: ${error instanceof Error ? error.message : String(error)}`)
-        }
-        this.server.on('connection', (socket) => {
-          this.tlsConnections.add(socket)
-          socket.once('close', () => { this.tlsConnections.delete(socket) })
-        })
+    // One handler serves every endpoint: route matching, admission, and the
+    // Peer a request speaks for depend on the request, never on which socket
+    // accepted it.
+    const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
+      const onError = (error: Error): void => {
+        this.ctx.logger.warn(error)
+        socket.destroy()
       }
-      this.server.on('upgrade', (req, socket, head) => {
-        const onError = (error: Error): void => {
-          this.ctx.logger.warn(error)
-          socket.destroy()
-        }
-        socket.on('error', onError)
-        socket.once('close', () => {
-          socket.off('error', onError)
-          this.upgradedSockets.delete(socket)
-        })
-        let route: WebUpgradeRoute | undefined
-        let target: URL
-        try {
-          /* v8 ignore next -- node:http always sets url on server requests. */
-          target = new URL(req.url ?? '/', 'http://x')
-          route = this.upgrades.get(target.pathname)
-        } catch (error) {
-          this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
-          socket.destroy()
-          return
-        }
-        if (route === undefined) {
-          socket.destroy()
-          return
-        }
-        this.upgradedSockets.add(socket)
-        const abort = new AbortController()
-        socket.once('close', () => { abort.abort() })
-        try {
-          const admission = this.authorize({
-            headers: req.headers, method: req.method, url: target, transport: 'upgrade',
-            signal: abort.signal, socket,
-          }, route.auth)
-          if (abort.signal.aborted || socket.destroyed) return
-          if (admission.kind === 'deny') {
-            const reason = { 401: 'Unauthorized', 403: 'Forbidden', 503: 'Service Unavailable' }[admission.status]
-            const body = reason.toLowerCase()
-            socket.end(`HTTP/1.1 ${String(admission.status)} ${reason}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`)
-            return
-          }
-          const dispatch = async (): Promise<void> => {
-            await this.ctx.waterfall(this, 'webserver/upgrade', req, socket, head, admission.peer, async () => {
-              if (!socket.destroyed) await route.handler(req, socket, head, admission.peer)
-            })
-          }
-          void dispatch().catch((error: unknown) => {
-            this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
-            socket.destroy()
-          })
-        } catch (error) {
-          this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
-          socket.destroy()
-        }
+      socket.on('error', onError)
+      socket.once('close', () => {
+        socket.off('error', onError)
+        this.upgradedSockets.delete(socket)
       })
-
+      let route: WebUpgradeRoute | undefined
+      let target: URL
+      try {
+        /* v8 ignore next -- node:http always sets url on server requests. */
+        target = new URL(req.url ?? '/', 'http://x')
+        route = this.upgrades.get(target.pathname)
+      } catch (error) {
+        this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
+        socket.destroy()
+        return
+      }
+      if (route === undefined) {
+        socket.destroy()
+        return
+      }
+      this.upgradedSockets.add(socket)
+      const abort = new AbortController()
+      socket.once('close', () => { abort.abort() })
+      try {
+        const admission = this.authorize({
+          headers: req.headers, method: req.method, url: target, transport: 'upgrade',
+          signal: abort.signal, socket,
+        }, route.auth)
+        if (abort.signal.aborted || socket.destroyed) return
+        if (admission.kind === 'deny') {
+          const reason = { 401: 'Unauthorized', 403: 'Forbidden', 503: 'Service Unavailable' }[admission.status]
+          const body = reason.toLowerCase()
+          socket.end(`HTTP/1.1 ${String(admission.status)} ${reason}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`)
+          return
+        }
+        const dispatch = async (): Promise<void> => {
+          await this.ctx.waterfall(this, 'webserver/upgrade', req, socket, head, admission.peer, async () => {
+            if (!socket.destroyed) await route.handler(req, socket, head, admission.peer)
+          })
+        }
+        void dispatch().catch((error: unknown) => {
+          this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
+          socket.destroy()
+        })
+      } catch (error) {
+        this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
+        socket.destroy()
+      }
+    }
+    const listen = async (endpoint: ResolvedListener): Promise<Server> => {
+      const server = await this.createEndpointServer(endpoint, listener)
+      server.on('upgrade', onUpgrade)
       await new Promise<void>((resolve, reject) => {
-        this.server.once('error', reject)
-        this.server.listen(this.config.port, this.config.host, () => {
-          this.server.off('error', reject)
-          this.server.on('error', (err) => { this.ctx.logger.error(err) })
-          this.listenedPort = (this.server.address() as AddressInfo).port
+        server.once('error', reject)
+        server.listen(endpoint.port, endpoint.host, () => {
+          server.off('error', reject)
+          server.on('error', (err) => { this.ctx.logger.error(err) })
           resolve()
         })
       })
+      return server
+    }
+    // Disposal waits for in-flight acquisition and closes any listener it produces.
+    await this.ctx.effect(async () => {
+      const servers: Server[] = []
+      const origins: string[] = []
+      for (const endpoint of this.listeners) {
+        servers.push(await listen(endpoint))
+        origins.push(`${endpoint.tls === undefined ? 'http:' : 'https:'}//${bindUrlHost(endpoint.host) ?? endpoint.host}:${String((servers.at(-1)?.address() as AddressInfo).port)}`)
+      }
+      this.server = servers[0]
+      this.listenedPort = this.server === undefined ? undefined : (this.server.address() as AddressInfo).port
+      this.boundOrigins = origins
 
       // Node does not include upgraded sockets in closeAllConnections(), and a TLS
       // connection joins that table only after its handshake. The service owns both
       // kinds with the other connections, so it tracks and destroys them explicitly.
       return async () => {
-        const serverClosed = new Promise<void>((resolve) => {
-          this.server.close(() => { resolve() })
-        })
-        this.server.closeAllConnections()
+        const serversClosed = servers.map(server => new Promise<void>((resolve) => {
+          server.close(() => { resolve() })
+          server.closeAllConnections()
+        }))
         const socketsClosed = [...this.upgradedSockets, ...this.tlsConnections].map(socket => new Promise<void>((resolve) => {
           socket.once('close', () => { resolve() })
           socket.destroy()
         }))
-        await Promise.all([serverClosed, ...socketsClosed])
+        await Promise.all([...serversClosed, ...socketsClosed])
+        this.boundOrigins = []
+        this.server = undefined
       }
     }, 'webServer.listen')
+  }
+
+  /**
+   * Create one HTTP or HTTPS server over the shared request handler, reading
+   * this endpoint's TLS pair once before it binds.
+   * @param endpoint - bind address, port, and optional TLS material.
+   * @param listener - the shared request handler.
+   * @returns the unbound server.
+   */
+  private async createEndpointServer(
+    endpoint: ResolvedListener,
+    listener: (req: IncomingMessage, res: ServerResponse) => void,
+  ): Promise<Server> {
+    const tls = endpoint.tls
+    if (tls === undefined) return createServer(listener)
+    const certFile = resolve(tls.certFile)
+    const keyFile = resolve(tls.keyFile)
+    const [cert, key] = await Promise.all([
+      readTlsFile('certFile', certFile),
+      readTlsFile('keyFile', keyFile),
+    ])
+    let server: Server
+    try {
+      server = createSecureServer({ cert, key }, listener)
+    } catch (error) {
+      throw new Error(`webserver: tls.certFile ${certFile} and tls.keyFile ${keyFile} are not a usable certificate and key pair: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    server.on('connection', (socket) => {
+      this.tlsConnections.add(socket)
+      socket.once('close', () => { this.tlsConnections.delete(socket) })
+    })
+    return server
   }
 
   /**
@@ -870,3 +983,12 @@ export class WebServer extends Service {
 }
 
 export default WebServer
+
+
+
+
+
+
+
+
+

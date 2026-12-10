@@ -74,6 +74,14 @@ By default the GUI listens on loopback and accepts connections from this machine
 
 Pass `--tls-cert` and `--tls-key` together to serve HTTPS from the listener instead of plain HTTP. Each names a file resolved against the process working directory: the certificate file holds the full chain and the key file an unencrypted PEM private key. The flags are one setting — supplying only one is a usage error, and supplying neither keeps the plain-HTTP default. Startup fails when a file is missing, unreadable, empty, or not a valid certificate-and-key pair; it never falls back to HTTP. Nothing re-reads the material while the listener runs, so serving a different certificate needs a listener reload or a process restart. DSH issues, renews, and watches nothing: there is no ACME client, no self-signed fallback, and no redirect listener. The browser applies its own trust store and host-name matching, so a certificate the browser does not trust, or one whose subject alternative names miss the authority you open, fails before the page loads. The default port stays 3080, and `--tls-cert`/`--tls-key` do not follow `--public-url`: the listener's certificate covers the authority browsers dial. TLS changes nothing about authority: Connection still authenticates every request and still checks Host/Origin, and the session cookie it mints is `Secure` whenever the receiving listener serves HTTPS.
 
+Repeat `--listen host:port` to serve the same application on further local addresses, which is what a deployment reached over Tailscale and a LAN needs at once:
+
+```sh
+dsh --profile web --no-open --listen 100.64.0.5:3080 --listen 192.168.1.20:3080
+```
+
+Each `--listen` endpoint binds one concrete IPv4 or IPv6 literal (bracketed when IPv6, `[fd7a::1]:3080`) over plain HTTP, shares the primary listener's routes, Peers, and shutdown, and gets its own printed startup URL. The primary `--host`/`--port`/TLS pair stays as documented above; a wildcard `--listen` address is refused like a wildcard `--host`. The Host/Origin fence accepts the literal of the endpoint that accepted the connection, so dialing a secondary address needs no `--trusted-host`; any hostname or proxy authority still does. Every non-loopback endpoint without TLS warns at startup, because the launch token and session cookie travel in clear text there — restrict those ports to a trusted network, or front them with TLS (`tailscale serve` terminates TLS for a tailnet MagicDNS name without DSH managing a certificate).
+
 A container can bind its Pod address and advertise the ingress that fronts it:
 
 ```sh
@@ -132,7 +140,7 @@ The URL line and browser handoff are readiness signals: supervisors RPC as soon 
 |---|---|
 | [`src/index.ts`](src/index.ts) | The `web-app` glue plugin: dist resolution, advertised application URL, bash variable |
 | [`src/public-url.ts`](src/public-url.ts) | Advertised-root validation and trailing-slash normalization; a leaf module for local imports, not package API |
-| [`src/startup.ts`](src/startup.ts) | The `web-startup` provider: `--host`, `--port`, `--tls-cert`, `--tls-key`, `--public-url`, `--trusted-host`, `--no-open`, `--help` |
+| [`src/startup.ts`](src/startup.ts) | The `web-startup` provider: `--host`, `--port`, `--tls-cert`, `--tls-key`, `--public-url`, `--trusted-host`, `--listen`, `--no-open`, `--help` |
 | [`cordis.patch.yml`](cordis.patch.yml) | The web patch: restated base values, web host rows, browser roster, preset registry |
 | [`presets/`](presets) | One `@deepseek-ai/dsh-agent-preset` declaration per shipped preset (`standard`, `ptc`, `minimal`, `cordis`), each its own patch file |
 | [`tests/web-app.spec.ts`](tests/web-app.spec.ts) | Dist index anchoring, advertised-URL publication and warnings, bash variable |
@@ -241,3 +249,4 @@ None.
 </details>
 
 The Web composition includes the account Remote controller and Account settings section.
+

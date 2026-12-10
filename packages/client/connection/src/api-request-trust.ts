@@ -111,6 +111,19 @@ function isBindAddressAuthority(hostUrl: URL, bindHost: string | undefined): boo
 }
 
 /**
+ * Normalize an accepted socket's local address into the literal form a browser
+ * writes in `Host`: a dual-stack listener reports an IPv4 endpoint as an
+ * IPv4-mapped IPv6 address (`::ffff:10.0.0.5`), while the browser dials and
+ * names `10.0.0.5`.
+ * @param address - `socket.localAddress` of an accepted connection.
+ * @returns the bare IPv4 or IPv6 literal the endpoint is bound to.
+ */
+export function normalizeBindAddress(address: string): string {
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/iu.exec(address)
+  return mapped?.[1] ?? address
+}
+
+/**
  * Decide whether one request satisfies the deployment's source policy.
  * @param request - Node HTTP or Fetch request facts (headers).
  * @param trustedHosts - non-loopback authorities this deployment serves: exact `host:port`, or port-less `host` matching any port.

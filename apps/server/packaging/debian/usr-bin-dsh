@@ -1,0 +1,3 @@
+#!/bin/sh
+# Public command name for the packaged dsh CLI.
+exec /opt/dsh/bin/dsh "$@"

@@ -93,6 +93,7 @@ async function loadComposition(
   gzip = false,
   host = '127.0.0.1',
   tls?: Partial<TlsConfig> | null,
+  listeners: Array<{ host: string; port: number }> = [],
 ): Promise<Context> {
   const root = await mkdtemp(join(tmpdir(), 'dsh-webserver-loader-'))
   const configPath = join(root, 'cordis.yml')
@@ -101,6 +102,15 @@ async function loadComposition(
     '  config:',
     `    host: '${host}'`,
     `    port: ${String(port)}`,
+    ...(listeners.length === 0
+      ? []
+      : [
+        '    listeners:',
+        ...listeners.flatMap(listener => [
+          `      - host: '${listener.host}'`,
+          `        port: ${String(listener.port)}`,
+        ]),
+      ]),
     ...(tls === undefined
       ? []
       : tls === null
@@ -604,11 +614,38 @@ describe('real Loader composition', () => {
       .toThrow('webserver: bind address "fe80::1%eth0" carries an interface zone id, which no URL can express')
   })
 
+  it('serves the same application on every configured endpoint', async () => {
+    const loaded = await loadComposition(0, false, '127.0.0.1', undefined, [
+      { host: '127.0.0.1', port: 0 },
+    ])
+    const server = loaded.webServer
+    server.register({ auth: 'anonymous',
+      kind: 'exact',
+      path: '/same',
+      handler: (_req, res) => {
+        res.writeHead(200)
+        res.end('same')
+      },
+    })
+    const origins = server.getOrigins()
+    expect(server.getListenerHosts()).toEqual(['127.0.0.1', '127.0.0.1'])
+    expect(origins).toHaveLength(2)
+    expect(new Set(origins).size).toBe(2)
+    for (const origin of origins) {
+      const response = await fetch(`${origin}/same`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('same')
+    }
+    await loaded.fiber.dispose()
+    await expect(fetch(`${origins[1] ?? ''}/same`)).rejects.toThrow()
+  })
+
 
   it('applies gzip only to eligible socket-backed HTTP responses', { timeout: 60_000 }, async () => {
     expect(HttpServer.Config({ host: '127.0.0.1', port: 0 })).toEqual({
       host: '127.0.0.1',
       port: 0,
+      listeners: [],
       compression: 'none',
       compressionLevel: 1,
       compressionThresholdBytes: 1024,
@@ -1161,6 +1198,7 @@ describe('real Loader composition', () => {
     expect(HttpServer.Config({ host: '127.0.0.1', port: 0, tls })).toEqual({
       host: '127.0.0.1',
       port: 0,
+      listeners: [],
       tls,
       compression: 'none',
       compressionLevel: 1,
@@ -1352,3 +1390,5 @@ describe('real Loader composition', () => {
     await expect(fiber?.await()).rejects.toThrow('EADDRINUSE')
   })
 })
+
+

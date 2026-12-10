@@ -18,8 +18,10 @@ async function setup(options: { origin?: string; ssh?: 'SSH_CONNECTION' | 'SSH_T
     { source: 'project-env', path: '/project/.env', values: { SSH_TTY: 'project-setting' } },
   ]))
   if (options.settle !== undefined) ctx.provide('loader', { await: options.settle, entries: () => [], root: { data: [] } } as never)
-  const server: Pick<WebServer, 'host' | 'protocol' | 'registerFallback'> = {
+  const server: Pick<WebServer, 'host' | 'protocol' | 'getListenerHosts' | 'getOrigins' | 'registerFallback'> = {
     host: '127.0.0.1', protocol: 'http:', registerFallback: () => () => {},
+    getListenerHosts: () => ['127.0.0.1'],
+    getOrigins: () => [options.origin ?? 'http://127.0.0.1:3080/'],
   }
   ctx.provide('webServer', server as WebServer)
   const baseUrl = () => options.origin ?? 'http://127.0.0.1:3080/'
@@ -244,3 +246,4 @@ it.each(['absent', 'not-openable'] as const)('does not invent a browser URL when
   expect(log).toHaveBeenCalledTimes(mode === 'absent' ? 0 : 1)
   expect(open).not.toHaveBeenCalled()
 })
+

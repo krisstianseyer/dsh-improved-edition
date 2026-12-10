@@ -10,7 +10,7 @@
 import { Command } from 'commander'
 import type { Context } from '@deepseek-ai/cordis'
 import { parseCmdline } from '@deepseek-ai/dsh-cmdline'
-import { isWildcardHost, type TlsConfig } from '@deepseek-ai/dsh-host-webserver'
+import { isWildcardHost, type TlsConfig, type WebListenerConfig } from '@deepseek-ai/dsh-host-webserver'
 import { parsePublicUrl } from './public-url.ts'
 
 /** Stable Cordis plugin name. */
@@ -39,6 +39,12 @@ export interface WebStartupValues {
   trustedHosts: string[]
   /** Server certificate chain and unencrypted private key supplied together. */
   tls?: TlsConfig
+  /**
+   * `--listen` endpoints served beside the primary one, in argument order.
+   * Each entry binds another local address with the same application, its own
+   * port, and plain HTTP.
+   */
+  listeners: WebListenerConfig[]
 }
 
 /** The web flag family, as commander parsed it. */
@@ -50,6 +56,7 @@ interface WebOptions {
   trustedHost?: string[]
   tlsCert?: string
   tlsKey?: string
+  listen?: string[]
 }
 
 /**
@@ -64,6 +71,7 @@ function webCommand(): Command {
     .option('--host <host>', 'bind address: one concrete IPv4 or IPv6 literal of a local interface; wildcard addresses are rejected')
     .option('--no-open', 'do not open the Web UI in the default browser')
     .option('--port <port>', 'listen port; pass 0 to let the OS pick a free one')
+    .option('--listen <endpoint...>', 'serve the same application on another local address as host:port; repeatable, IPv6 literals in brackets')
     .option('--public-url <url>', 'advertise this HTTP(S) root in the printed, opened, runtime-context, and DSH_WEB_URL forms; grants no trust')
     .option('--trusted-host <authority...>', 'extra authority the /api browser-trust fence accepts (host or host:port; repeatable)')
     .option('--tls-cert <file>', 'PEM server certificate chain; requires --tls-key')
@@ -111,14 +119,40 @@ export function apply(ctx: Context): void {
         program.error(`error: ${(error as Error).message}`)
       }
     }
+    const listeners = (options.listen ?? []).map(value => parseListen(value, program))
     ctx.provide(WEB_STARTUP_SERVICE, {
       openBrowser: options.open,
       ...options.host !== undefined && { host: options.host },
       ...options.port !== undefined && { port: Number(options.port) },
       ...options.publicUrl !== undefined && { publicUrl: options.publicUrl },
       ...tls !== undefined && { tls },
+      listeners,
       trustedHosts: options.trustedHost ?? [],
     } satisfies WebStartupValues)
   })
   parseCmdline(ctx, program)
 }
+
+/**
+ * Parse one `--listen` value into an endpoint. IPv6 literals are written in
+ * brackets because a bare literal contains colons of its own.
+ * @param value - the flag value, `host:port`.
+ * @param program - the command that reports a usage error.
+ * @returns the endpoint the value names, over plain HTTP.
+ */
+function parseListen(value: string, program: Command): WebListenerConfig {
+  const match = /^\[([^\]]+)\]:(\d+)$/u.exec(value) ?? /^([^:]+):(\d+)$/u.exec(value)
+  const host = match?.[1]
+  const port = match?.[2]
+  if (host === undefined || port === undefined || Number(port) > 65535) {
+    program.error(`error: --listen ${JSON.stringify(value)} must be host:port, for example 100.64.0.5:3080 or [fd7a::1]:3080`)
+  }
+  if (isWildcardHost(host)) {
+    program.error(`error: --listen ${JSON.stringify(value)} names an unspecified (wildcard) address, which is not supported; bind one concrete IPv4 or IPv6 address instead`)
+  }
+  return { host, port: Number(port) }
+}
+
+
+
+

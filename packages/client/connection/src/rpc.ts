@@ -101,7 +101,13 @@ export interface ConnectionTrustRequest {
   /** Cancellation of a Fetch request. */
   readonly signal?: AbortSignal | undefined
   /** Current disconnection state of a Node carrier. */
-  readonly socket?: { readonly destroyed: boolean } | undefined
+  readonly socket?: {
+    readonly destroyed: boolean
+    /** Local address the accepting socket is bound to; a per-endpoint bind host. */
+    readonly localAddress?: string | undefined
+    /** Whether the accepting socket serves TLS. */
+    readonly encrypted?: boolean | undefined
+  } | undefined
   /** Method and target supplied by the HTTP carrier. */
   readonly method?: string | undefined
   readonly url?: string | undefined

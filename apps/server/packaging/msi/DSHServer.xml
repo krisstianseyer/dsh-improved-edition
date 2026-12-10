@@ -1,0 +1,19 @@
+<service>
+  <id>DSHServer</id>
+  <name>DeepSeek Harness Server</name>
+  <description>Serves the DeepSeek Harness browser interface on the detected network addresses.</description>
+  <!-- dsh.cmd is a batch file, so it runs under cmd.exe; WinSW itself is the service process and
+       keeps the Service Control Manager protocol, which a plain Node process cannot do. -->
+  <executable>cmd.exe</executable>
+  <arguments>/d /s /c ""%BASE%\bin\dsh.cmd""</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <startmode>Automatic</startmode>
+  <stoptimeout>20sec</stoptimeout>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>4</keepFiles>
+  </log>
+  <logpath>%BASE%\logs</logpath>
+  <onfailure action="restart" delay="10 sec"/>
+  <resetfailure>1 hour</resetfailure>
+</service>
