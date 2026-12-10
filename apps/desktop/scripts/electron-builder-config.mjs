@@ -256,16 +256,20 @@ export function createElectronBuilderConfig(
       forceCodeSigning: !unsigned,
       signtoolOptions: {
         sign: windowsSigner,
-        publisherName: windowsSigner === undefined ? undefined : resolveWindowsUpdatePublisher(env.DSH_DESKTOP_WINDOWS_CER_FILE),
+        publisherName: windowsSigner === undefined
+          ? 'Krisstian Vega-Seyer'
+          : resolveWindowsUpdatePublisher(env.DSH_DESKTOP_WINDOWS_CER_FILE),
         signingHashAlgorithms: ['sha256'],
       },
-      target: ['nsis'],
+      // Improved Edition ships both an installer and a portable executable.
+      target: ['nsis', 'portable'],
     },
     linux: {
       category: 'Development',
       target: ['AppImage'],
     },
     nsis: {
+      artifactName: `deepseek-harness-improved-\${version}-windows-\${arch}${output.suffix}-setup.\${ext}`,
       uninstallDisplayName: '${productName}',
       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
@@ -277,7 +281,15 @@ export function createElectronBuilderConfig(
       installerLanguages: readInstallerLocales().map(locale => locale.id),
       differentialPackage: true,
     },
+    portable: {
+      artifactName: `deepseek-harness-improved-\${version}-windows-\${arch}${output.suffix}-portable.\${ext}`,
+    },
     detectUpdateChannel: false,
-    publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],
+    // A fork can point electron-updater at any generic HTTPS feed, including GitHub Releases.
+    publish: update === undefined && env.DSH_DESKTOP_UPDATE_URL === undefined ? null : [{
+      provider: 'generic',
+      url: env.DSH_DESKTOP_UPDATE_URL ?? update?.publicUrl,
+      channel: update?.channel ?? resolveDesktopUpdateChannel(env),
+    }],
   }
 }
