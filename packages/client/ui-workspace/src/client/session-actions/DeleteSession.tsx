@@ -1,8 +1,35 @@
 /** Permanent Session deletion confirmation, named after the row it removes. */
 import { useCallback, useState } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SessionDeleteConfirmProps, SessionDeleteConfirmRequest } from '../contract/slots.ts'
+import { Button, IconTrashOutlineRegular, Modal, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type {
+  DeleteSessionInjected, SessionDeleteConfirmProps, SessionDeleteConfirmRequest, SessionRowActionProps,
+} from '../contract/slots.ts'
 import browserCss from '../rows/WorkspaceBrowser.module.css'
+import css from '../rows/Rows.module.css'
+
+/**
+ * Hover button (order 300) asking for the row's permanent deletion. The button
+ * only raises the confirmation, so a stray click can never delete a Session.
+ * @param props - owner share, access Hook, and the delete share.
+ * @returns the button, or null while the Session's access excludes deletion.
+ */
+export function DeleteSessionRowButton(props: SessionRowActionProps<DeleteSessionInjected>) {
+  const { sessionId, displayTitle, requestSessionDelete, useSessionAccess, t } = props
+  const allowed = useSessionAccess(sessionId, 'session/delete')
+  if (!allowed) return null
+  return (
+    <Tooltip label={t('menu.deleteSession')} side="bottom" align="end" delayMs={500} portal>
+      <button
+        type="button"
+        className={css.iconButton}
+        aria-label={t('menu.deleteSession')}
+        onClick={() => { requestSessionDelete(sessionId, displayTitle) }}
+      >
+        <IconTrashOutlineRegular size={14} />
+      </button>
+    </Tooltip>
+  )
+}
 
 /**
  * The `shell.overlay` entry: nothing while no deletion is pending, otherwise

@@ -21,8 +21,8 @@ export type FileActionKey = keyof typeof zh
 
 /** en file-action labels. */
 export const en = {
-  'menu.finder': 'Show in Finder',
-  'menu.reveal': 'Show in folder',
+  'menu.finder': 'Open folder on disk',
+  'menu.reveal': 'Open folder on disk',
   'menu.saveAs': 'Save as…',
   'menu.copied': 'Copied',
   'menu.copyImage': 'Copy image',

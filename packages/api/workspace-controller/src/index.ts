@@ -24,6 +24,7 @@ import type {
   ProjectRenameRequest,
   ProjectTargetRequest,
   SessionPlacementRequest,
+  SessionTitleRequest,
   WorkspaceAssignProjectRequest,
   WorkspaceArchiveSessionRequest,
   WorkspaceArchiveValue,
@@ -463,6 +464,17 @@ export class WorkspaceController extends TypertRemoteService {
         ...(request.color === undefined ? {} : { color: request.color }),
       },
     ))
+  }
+
+  /**
+   * Set or clear the sidebar label of one Session.
+   * @param request - Session identity and the new label; `null` restores its own title.
+   * @returns the organization snapshot after the write.
+   */
+  @Remote('setOrganizationSessionTitle')
+  setOrganizationSessionTitle(request: SessionTitleRequest): Promise<OrganizationSnapshot> {
+    return this.organizationMutation(() =>
+      this.requireOrganizationStore().setSessionTitle(request.sessionId, request.title))
   }
 
   private async organizationMutation(operation: () => Promise<unknown>): Promise<OrganizationSnapshot> {

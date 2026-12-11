@@ -60,7 +60,7 @@ import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
-import { SessionDeleteConfirmDialog } from './session-actions/DeleteSession.tsx'
+import { DeleteSessionRowButton, SessionDeleteConfirmDialog } from './session-actions/DeleteSession.tsx'
 import { GlyphPicker } from './session-actions/GlyphPicker.tsx'
 import { ProjectsManager } from './session-actions/ProjectsManager.tsx'
 import { MoveSessionDialog } from './session-actions/MoveSession.tsx'
@@ -252,12 +252,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     })
   }
   const renameSession: SessionRenameDialogInjected['renameSession'] = async (sessionId, title) => {
-    const result = await sessions.using(
-      sessionId,
-      { source: 'workspaceOperation' },
-      reference => reference.binding.session.rename(title),
-    )
-    if (!result.ok) throw new Error(result.error.message)
+    // The label is organization metadata, not the Session log: a running Session
+    // keeps its write handle, so the tree rename works where `session.rename` fails.
+    if (organization === undefined) throw new Error('organization is unavailable')
+    await organization.renameSession(sessionId, title)
   }
   const pinInjected = (): PinSessionInjected => ({
     hooks: { pinned: pinnedSet, archived: archivedSet },
@@ -587,6 +585,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   ctx.slots.inject('sidebar.workspaces.session.row.action', function* () {
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'archive', order: 100, locale: NS, inject: archiveInjected }, ArchiveSessionRowButton)
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'pin', order: 200, locale: NS, inject: pinInjected }, PinSessionRowButton)
+    yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'delete', order: 300, locale: NS, inject: deleteInjected }, DeleteSessionRowButton)
   })
   // The surfaces the actions raise live in the frame-wide layer: they must
   // outlive the row menu the action sat in.

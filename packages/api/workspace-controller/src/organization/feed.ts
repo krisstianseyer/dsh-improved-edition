@@ -48,6 +48,7 @@ export function organizationSnapshot(store: OrganizationStore): OrganizationSnap
     })),
     sessionMeta: data.sessionMeta.map(({ id, record }) => ({
       sessionId: brandString<SessionId>(id),
+      ...(record.title === undefined ? {} : { title: record.title }),
       ...(record.glyph === undefined ? {} : { glyph: record.glyph }),
       ...(record.color === undefined ? {} : { color: record.color }),
     })),

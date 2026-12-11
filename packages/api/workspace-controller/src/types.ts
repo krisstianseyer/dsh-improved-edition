@@ -252,8 +252,17 @@ export interface WorkspaceOrganizationView {
 /** Organization metadata of one Session. */
 export interface SessionOrganizationView {
   readonly sessionId: SessionId
+  /** Sidebar label the user typed, absent to keep the Session's own title. */
+  readonly title?: string
   readonly glyph?: string
   readonly color?: string
+}
+
+/** Sidebar-label mutation for one Session. */
+export interface SessionTitleRequest {
+  readonly sessionId: SessionId
+  /** New label; `null` restores the Session's own title. */
+  readonly title: string | null
 }
 
 /** Complete organization state for the browser tree. */

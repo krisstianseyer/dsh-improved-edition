@@ -56,6 +56,8 @@ export interface WorkspaceOrganizationMeta {
 
 /** Organization metadata attached to one Session. */
 export interface SessionOrganizationMeta {
+  /** Sidebar label the user typed, absent to keep the Session's own title. */
+  readonly title?: string | undefined
   /** Curated glyph key, absent for the default. */
   readonly glyph?: string | undefined
   /** Accent color as `#rrggbb`, absent for the default. */

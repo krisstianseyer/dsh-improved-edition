@@ -410,8 +410,9 @@ type SessionTreeProps = Pick<
   fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
   /** Open the glyph editor for one folder. */
   customizeFolder: (folder: WorkspaceFolderView) => void
-  /** Curated glyph and color chosen for one Session, absent when unset. */
-  sessionGlyph: (sessionId: SessionId) => { readonly glyph?: string; readonly color?: string } | undefined
+  /** Typed sidebar label plus curated glyph and color of one Session, absent when unset. */
+  sessionMeta: (sessionId: SessionId) =>
+    { readonly title?: string; readonly glyph?: string; readonly color?: string } | undefined
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -475,7 +476,7 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
-  organization, createFolder, fileSession, customizeFolder, sessionGlyph,
+  organization, createFolder, fileSession, customizeFolder, sessionMeta,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -702,10 +703,11 @@ function SessionTree({
           sessionDropCommitted.current = false
         },
       }
+      const label = sessionMeta(node.id)?.title
       return (
         <SessionNodeItem
           key={node.id}
-          node={node}
+          node={label === undefined ? node : { ...node, title: label }}
           currentId={current}
           now={now}
           onOpen={open}
@@ -716,8 +718,8 @@ function SessionTree({
           onReveal={node.id === revealSessionId && group.key === revealGroup ? revealSession : undefined}
           drag={dragProps}
           home={home}
-          glyph={sessionGlyph(node.id)?.glyph}
-          color={sessionGlyph(node.id)?.color}
+          glyph={sessionMeta(node.id)?.glyph}
+          color={sessionMeta(node.id)?.color}
           useSessionAccess={useSessionAccess}
           t={t}
         />
@@ -784,7 +786,7 @@ function SessionTree({
             {childRows}
           </div>
         )}
-        {workspaceFolders.length > 0 && workspaceId !== undefined && (
+        {workspaceId !== undefined && (
           <FolderRows
             workspaceId={workspaceId}
             folders={workspaceFolders}
@@ -851,12 +853,12 @@ function FlatList({
   list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, home, t,
-  sessionGlyph,
+  sessionMeta,
 }: Pick<
   SessionTreeProps,
   | 'useSessionStatus'
   | 'useSessionAccess'
-  | 'sessionGlyph'
+  | 'sessionMeta'
   | 'open'
   | 'onSessionRenameRequest'
   | 'renderSlot'
@@ -911,12 +913,13 @@ function FlatList({
         )}
         {rows.map((node) => {
           const active = drag !== null && drag.pinned === node.pinned
+          const label = sessionMeta(node.id)?.title
           const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
             node.blank ? 'after' : half
           return (
             <SessionNodeItem
               key={node.id}
-              node={node}
+              node={label === undefined ? node : { ...node, title: label }}
               currentId={currentId}
               now={now}
               onOpen={open}
@@ -925,8 +928,8 @@ function FlatList({
               renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
               useContextMenuOpener={useContextMenuOpener}
               onReveal={node.id === revealSessionId ? revealSession : undefined}
-              glyph={sessionGlyph(node.id)?.glyph}
-              color={sessionGlyph(node.id)?.color}
+              glyph={sessionMeta(node.id)?.glyph}
+              color={sessionMeta(node.id)?.color}
               useSessionAccess={useSessionAccess}
               drag={{
                 start: () => {
@@ -1127,10 +1130,13 @@ export function WorkspaceBrowser({
   const storedWorkspaces = useWorkspaces(state => state.items)
   const organizationState = useOrganization(state => state)
   const organization = organizationState.organization
-  const sessionGlyph = useCallback((sessionId: SessionId): { readonly glyph?: string; readonly color?: string } | undefined => {
+  const sessionMeta = useCallback((sessionId: SessionId):
+  { readonly title?: string; readonly glyph?: string; readonly color?: string } | undefined => {
     const meta = organization.sessionMeta.find(entry => entry.sessionId === sessionId)
-    if (meta === undefined || (meta.glyph === undefined && meta.color === undefined)) return undefined
+    if (meta === undefined
+      || (meta.title === undefined && meta.glyph === undefined && meta.color === undefined)) return undefined
     return {
+      ...(meta.title === undefined ? {} : { title: meta.title }),
       ...(meta.glyph === undefined ? {} : { glyph: meta.glyph }),
       ...(meta.color === undefined ? {} : { color: meta.color }),
     }
@@ -1204,8 +1210,8 @@ export function WorkspaceBrowser({
   const currentBlank = currentRowId !== undefined && list.byId[currentRowId]?.blank === true ? currentRowId : undefined
   const ungroupedMemberIds = useMemo(() => {
     const accounted = new Set(workspaces.flatMap(workspace => workspace.sessionIds))
-    return list.ids.filter(id => list.byId[id] !== undefined && !accounted.has(id))
-  }, [list, workspaces])
+    return filteredList.ids.filter(id => filteredList.byId[id] !== undefined && !accounted.has(id))
+  }, [filteredList, workspaces])
   const orderState = useMemo(
     () => ({ pinnedSessionIds, archivedSessionIds }),
     [archivedSessionIds, pinnedSessionIds],
@@ -1228,12 +1234,15 @@ export function WorkspaceBrowser({
       ),
     }
   }), [currentBlank, list.byId, orderBy, orderState, sessionOrderByAccount, workspaces])
-  const focusWorkspaces = useMemo(
-    () => selectedWorkspaceId === ''
+  const focusWorkspaces = useMemo(() => {
+    const scoped = selectedWorkspaceId === ''
       ? orderedWorkspaces
-      : orderedWorkspaces.filter(workspace => workspace.workspaceId === selectedWorkspaceId),
-    [orderedWorkspaces, selectedWorkspaceId],
-  )
+      : orderedWorkspaces.filter(workspace => workspace.workspaceId === selectedWorkspaceId)
+    // A status quick filter narrows the tree itself: a Workspace with no matching
+    // Session would otherwise read as an unfiltered list.
+    if (quickFilter === 'all') return scoped
+    return scoped.filter(workspace => workspace.sessionIds.some(id => filteredList.byId[id] !== undefined))
+  }, [orderedWorkspaces, selectedWorkspaceId, quickFilter, filteredList])
   const orderedUngroupedSessionIds = useMemo(() => {
     const baseOrder = orderBy === 'updated'
       ? orderByRecency(ungroupedMemberIds, list.byId)
@@ -1652,7 +1661,7 @@ export function WorkspaceBrowser({
                 workspaceReady={workspaceReady}
                 animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${quickFilter}`}
                 useSessionStatus={useSessionStatus}
-                sessionGlyph={sessionGlyph}
+                sessionMeta={sessionMeta}
                 open={guardedOpen}
                 onSessionRenameRequest={requestSessionRename}
                 renderSlot={renderSlot}
@@ -1683,7 +1692,7 @@ export function WorkspaceBrowser({
                 createFolder={createFolder}
                 fileSession={fileSession}
                 customizeFolder={customizeFolder}
-                sessionGlyph={sessionGlyph}
+                sessionMeta={sessionMeta}
                 workspaceReady={workspaceReady}
                 nestWorkspaces={groupBy === 'workspace-tree'}
                 animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${quickFilter}`}

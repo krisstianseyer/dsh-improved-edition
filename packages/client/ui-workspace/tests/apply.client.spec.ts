@@ -23,7 +23,7 @@ import {
 import { WorkspaceBrowser } from '../src/client/rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from '../src/client/session-actions/ArchiveSession.tsx'
 import { PinSessionRowButton } from '../src/client/session-actions/PinSession.tsx'
-import { SessionDeleteConfirmDialog } from '../src/client/session-actions/DeleteSession.tsx'
+import { DeleteSessionRowButton, SessionDeleteConfirmDialog } from '../src/client/session-actions/DeleteSession.tsx'
 import { GlyphPicker } from '../src/client/session-actions/GlyphPicker.tsx'
 import { ProjectsManager } from '../src/client/session-actions/ProjectsManager.tsx'
 import { MoveSessionDialog } from '../src/client/session-actions/MoveSession.tsx'
@@ -163,6 +163,23 @@ async function bench(access: 'fake' | 'static' = 'fake') {
     refreshProjections: vi.fn(() => Promise.resolve()),
     fork,
   } as never)
+  const renameSessionLabel = vi.fn(async (_sessionId: string, _title: string | null) => undefined)
+  ctx.provide('organization', {
+    state: createSnapshotStore({
+      organization: { projects: [], folders: [], workspaceMeta: [], sessionMeta: [] }, state: 'ready' as const, error: null,
+    }),
+    renameSession: renameSessionLabel,
+    setGlyph: vi.fn(async () => undefined),
+    createProject: vi.fn(async () => undefined),
+    renameProject: vi.fn(async () => undefined),
+    deleteProject: vi.fn(async () => undefined),
+    assignWorkspaceProject: vi.fn(async () => undefined),
+    createFolder: vi.fn(async () => undefined),
+    renameFolder: vi.fn(async () => undefined),
+    moveFolder: vi.fn(async () => undefined),
+    deleteFolder: vi.fn(async () => undefined),
+    placeSession: vi.fn(async () => undefined),
+  } as never)
   const pickDirectory = vi.fn(() => Promise.resolve({ ok: true as const, value: '/projects/picked' }))
   const directoryPicker = { pick: pickDirectory }
   Object.assign(new TestRemote(ctx), { directoryPicker })
@@ -177,6 +194,7 @@ async function bench(access: 'fake' | 'static' = 'fake') {
     ctx, slots: ctx.get('slots') as SlotRegistry, locale, create, rename, commands, accessSource,
     whenResourceAccess, stopGuard, status,
     retain, using, selectPanel, search, renameSession, binding, fork, pickDirectory, pinSession, unpinSession,
+    renameSessionLabel,
     workspacesSubscribe, initializeDefault, history, scope, sessionOf,
     setWorkspaces: (snapshot: WorkspaceSnapshot): void => { workspaceSnapshot = snapshot },
     setSessions: (snapshot: SessionListState): void => { sessionSnapshot = snapshot },
@@ -312,7 +330,7 @@ describe('ui-workspace apply', () => {
     expect(after.slots.entries('conversation.hero.workspace')[0]!.component).toBe(WorkspacePicker)
     // The row actions follow the browser's own declaration, whenever it lands.
     expect(after.slots.entries(MENU_ITEM)).toHaveLength(0)
-    expect(after.slots.entries(ROW_ACTION)).toHaveLength(2)
+    expect(after.slots.entries(ROW_ACTION)).toHaveLength(3)
     expect(after.slots.entries('shell.overlay')).toHaveLength(7)
   })
 
@@ -335,6 +353,7 @@ describe('ui-workspace apply', () => {
     expect(rows(ROW_ACTION)).toEqual([
       ['archive', 100, ArchiveSessionRowButton, 'workspace'],
       ['pin', 200, PinSessionRowButton, 'workspace'],
+      ['delete', 300, DeleteSessionRowButton, 'workspace'],
     ])
     expect(rows('shell.overlay')).toEqual([
       ['workspace.session-rename', undefined, SessionRenameDialog, 'workspace'],
@@ -711,14 +730,12 @@ describe('ui-workspace apply', () => {
     unsubscribeRequest()
     dialog.settleSessionRename()
     expect(dialog.hooks.renameRequest.getSnapshot()).toBeNull()
-    // The dialog's rename hop reaches the Session face and rethrows a business error.
+    // The dialog's rename hop writes the sidebar label in organization
+    // metadata, so a running Session's write handle never blocks it.
     await dialog.renameSession('session' as never, 'renamed session')
-    expect(b.using).toHaveBeenCalledWith('session', { source: 'workspaceOperation' }, expect.any(Function))
-    expect(b.renameSession).toHaveBeenCalledWith('renamed session')
-    b.renameSession.mockResolvedValueOnce({
-      ok: false, error: new RemoteError('gateway/internal', 'title write failed', {}),
-    } as never)
-    await expect(dialog.renameSession('session' as never, 'again')).rejects.toThrow('title write failed')
+    expect(b.renameSessionLabel).toHaveBeenCalledWith('session', 'renamed session')
+    b.renameSessionLabel.mockRejectedValueOnce(new Error('label write failed'))
+    await expect(dialog.renameSession('session' as never, 'again')).rejects.toThrow('label write failed')
 
     // The browser raises the same rename request from a title double-click,
     // restores from its search results, and carries none of the row verbs itself.
@@ -976,7 +993,7 @@ describe('ui-workspace apply', () => {
     const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
     await fiber.await()
     expect(b.slots.entries(MENU_ITEM)).toHaveLength(0)
-    expect(b.slots.entries(ROW_ACTION)).toHaveLength(2)
+    expect(b.slots.entries(ROW_ACTION)).toHaveLength(3)
     expect(b.slots.entries('shell.overlay')).toHaveLength(7)
     await fiber.dispose()
     expect(b.slots.entries('sidebar.workspaces')).toHaveLength(0)

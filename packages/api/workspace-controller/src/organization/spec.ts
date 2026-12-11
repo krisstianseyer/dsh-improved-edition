@@ -43,6 +43,7 @@ const workspaceMetaSchema = z.object({
 }).strict() satisfies z.ZodType<WorkspaceOrganizationMeta>
 
 const sessionMetaSchema = z.object({
+  title: titleSchema.optional(),
   glyph: glyphSchema.optional(),
   color: colorSchema.optional(),
 }).strict() satisfies z.ZodType<SessionOrganizationMeta>

@@ -17,6 +17,7 @@ import type {
   ProjectMoveRequest,
   ProjectRenameRequest,
   SessionPlacementRequest,
+  SessionTitleRequest,
   WorkspaceAssignProjectRequest,
   WorkspaceId,
 } from '../types.ts'
@@ -145,9 +146,14 @@ export class ClientOrganizationModel implements OrganizationSource {
     await this.command('placeSession', this.remote.placeSession(input))
   }
 
-  /** @param input - glyph/color mutation. */
+  /** @param glyph/color mutation. */
   async setGlyph(input: OrganizationGlyphRequest): Promise<void> {
     await this.command('setOrganizationGlyph', this.remote.setOrganizationGlyph(input))
+  }
+
+  /** @param input - Sidebar-label mutation. */
+  async setSessionTitle(input: SessionTitleRequest): Promise<void> {
+    await this.command('setOrganizationSessionTitle', this.remote.setOrganizationSessionTitle(input))
   }
 
   private async command(operation: string, result: Promise<RemoteResult<OrganizationSnapshot>>): Promise<void> {
@@ -187,6 +193,8 @@ export interface IOrganization {
   deleteFolder(folderId: FolderId): Promise<void>
   placeSession(workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId): Promise<void>
   setGlyph(input: OrganizationGlyphRequest): Promise<void>
+  /** Set or clear one Session's sidebar label. */
+  renameSession(sessionId: SessionId, title: string | null): Promise<void>
 }
 
 /** Owns the bare organization snapshot and organization commands. */
@@ -251,6 +259,11 @@ export class OrganizationController extends Service implements IOrganization {
 
   async setGlyph(input: OrganizationGlyphRequest): Promise<void> {
     await this.model.setGlyph(input)
+  }
+
+  /** @param sessionId - Session whose sidebar label changes. @param title - new label; `null` restores its own title. */
+  async renameSession(sessionId: SessionId, title: string | null): Promise<void> {
+    await this.model.setSessionTitle({ sessionId, title })
   }
 }
 

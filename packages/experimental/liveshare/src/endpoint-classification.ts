@@ -171,6 +171,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'workspace/deleteFolder': 'owner-only', // owner deletes a Workspace folder
   'workspace/placeSession': 'owner-only', // owner places a Session in a folder
   'workspace/setOrganizationGlyph': 'owner-only', // owner changes a node glyph or accent
+  'workspace/setOrganizationSessionTitle': 'owner-only', // owner changes a Session's sidebar label
   'workspaceFiles/changes': 'owner-only', // owner Workspace file access
   'workspaceFiles/list': 'owner-only', // owner Workspace file access'
   'workspaceFiles/read': 'owner-only', // absolute paths reach files outside the Workspace, so no share offers it

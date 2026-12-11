@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  ClientWorkspaceModel, type WorkspaceRemote,
+  ClientWorkspaceModel, ClientOrganizationModel, type WorkspaceRemote,
 } from '../src/client/index.ts'
 import type {
   WorkspaceArchiveSessionRequest,
@@ -125,6 +125,8 @@ class FakeWorkspaceRemote implements WorkspaceRemote {
   readonly deleteFolder: WorkspaceRemote['deleteFolder'] = vi.fn(async () => remoteOk(ORGANIZATION))
   readonly placeSession: WorkspaceRemote['placeSession'] = vi.fn(async () => remoteOk(ORGANIZATION))
   readonly setOrganizationGlyph: WorkspaceRemote['setOrganizationGlyph'] = vi.fn(async () => remoteOk(ORGANIZATION))
+  setOrganizationSessionTitle: WorkspaceRemote['setOrganizationSessionTitle'] =
+    vi.fn(async () => remoteOk(ORGANIZATION))
 
   create(request: WorkspaceCreateRequest): Promise<RemoteResult<WorkspaceCreateValue>> {
     this.record('create', request)
@@ -621,5 +623,42 @@ describe('ClientWorkspaceModel', () => {
     expect(model.getSnapshot().items).toEqual([])
     model.removeView(wid('gone'))
     expect(model.getSnapshot().items).toEqual([])
+  })
+})
+
+describe('ClientOrganizationModel', () => {
+  /** Organization model over the same fake Remote namespace. */
+  function organizationFor(remote: WorkspaceRemote): ClientOrganizationModel {
+    return new ClientOrganizationModel(remote)
+  }
+
+  it('publishes the label the Host returns for a Session rename', async () => {
+    const remote = new FakeWorkspaceRemote()
+    const model = organizationFor(remote)
+    const labelled: OrganizationSnapshot = {
+      projects: [],
+      folders: [],
+      workspaceMeta: [],
+      sessionMeta: [{ sessionId: 'session-a' as SessionId, title: 'Renamed by label' }],
+    }
+    remote.setOrganizationSessionTitle = vi.fn(async () => remoteOk(labelled))
+
+    await expect(model.setSessionTitle({ sessionId: 'session-a' as SessionId, title: 'Renamed by label' }))
+      .resolves.toBeUndefined()
+    expect(model.getSnapshot().organization.sessionMeta).toEqual(labelled.sessionMeta)
+  })
+
+  it('keeps the previous snapshot when the Host refuses the rename', async () => {
+    const remote = new FakeWorkspaceRemote()
+    const model = organizationFor(remote)
+    model.replace(ORGANIZATION)
+    remote.setOrganizationSessionTitle = vi.fn(async () => ({
+      ok: false as const,
+      error: new RemoteError('organization/invalid', 'A title is required', { reason: 'empty-title' }),
+    }))
+
+    await expect(model.setSessionTitle({ sessionId: 'session-a' as SessionId, title: '   ' }))
+      .rejects.toThrow('organization/invalid')
+    expect(model.getSnapshot().organization).toEqual(ORGANIZATION)
   })
 })

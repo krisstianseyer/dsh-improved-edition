@@ -18,11 +18,10 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
-import type { ISession } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { SessionSeq, type SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { RemoteError, SlotTestRuntime, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
+import { SlotTestRuntime, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { MenuItemButton } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { apply, inject } from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -84,6 +83,31 @@ async function seedWorkspace(runtime: SlotTestRuntime): Promise<void> {
       sessionIds: [SID], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
     }] as never
   })
+}
+
+type OrganizationStub = {
+  readonly state: ReturnType<typeof createSnapshotStore<{
+    organization: { projects: never[]; folders: never[]; workspaceMeta: never[]; sessionMeta: { sessionId: SessionId; title?: string }[] }
+    state: 'ready'
+    error: null
+  }>>
+  readonly renameSession: ReturnType<typeof vi.fn<(sessionId: SessionId, title: string | null) => Promise<void>>>
+}
+
+/** Provide the organization face the Session label lives in; the label is metadata, not the Session log. */
+function provideOrganization(runtime: SlotTestRuntime): OrganizationStub {
+  const state = createSnapshotStore({
+    organization: { projects: [], folders: [], workspaceMeta: [], sessionMeta: [] },
+    state: 'ready' as const,
+    error: null,
+  })
+  const renameSession = vi.fn<(sessionId: SessionId, title: string | null) => Promise<void>>(async () => {})
+  runtime.ctx.provide('organization', {
+    state,
+    renameSession,
+    setGlyph: vi.fn(async () => {}),
+  } as never)
+  return { state, renameSession }
 }
 
 describe('session rename through the assembled browser', () => {
@@ -160,15 +184,22 @@ describe('session rename through the assembled browser', () => {
     await runtime.dispose()
   })
 
-  it('renames via the row menu: binding.session.rename fires, the dialog closes, the row re-labels from the list', async () => {
+  it('renames via the row menu: the label write fires, the dialog closes, the row re-labels from organization metadata', async () => {
     const runtime = await createRuntime()
-    const rename = vi.fn<ISession['rename']>(async title => ({
-      ok: true, value: { title: title.trim().replace(/\s+/g, ' '), seq: SessionSeq(7) },
-    }))
+    const organization = provideOrganization(runtime)
+    organization.renameSession.mockImplementation(async (sessionId, title) => {
+      organization.state.set({
+        organization: {
+          projects: [], folders: [], workspaceMeta: [], sessionMeta: [{ sessionId, ...(title === null ? {} : { title }) }],
+        },
+        state: 'ready',
+        error: null,
+      })
+    })
     await runtime.sessions.add({
       id: SID,
       summary: { title: '旧标题', displayTitle: '旧标题', cwd: '/w/alpha' },
-      session: { rename },
+      session: { rename: vi.fn() },
     })
     await runtime.sessions.retainFor(runtime.ctx, SID, { source: 'mainView', facets: { conversation: true } }).ready
     await seedWorkspace(runtime)
@@ -186,31 +217,27 @@ describe('session rename through the assembled browser', () => {
     // The dialog seeds from the current title; submit a padded value.
     const input = await view.findByLabelText('会话名称') as HTMLInputElement
     expect(input.value).toBe('旧标题')
-    fireEvent.change(input, { target: { value: '  分叉  实验记录  ' } })
+    fireEvent.change(input, { target: { value: '  分叉实验记录  ' } })
     fireEvent.click(view.getByRole('button', { name: '重命名' }))
 
-    // The injected hop reached the session face with the edge-trimmed draft
-    // (the dialog trims edges; interior normalization is host-side).
-    await waitFor(() => { expect(rename).toHaveBeenCalledWith('分叉  实验记录') })
+    // The dialog trims edges; interior normalization stays with whoever renders it.
+    await waitFor(() => { expect(organization.renameSession).toHaveBeenCalledWith(SID, '分叉实验记录') })
     // Acceptance closes the dialog without any push-frame wait.
     await waitFor(() => { expect(view.queryByLabelText('会话名称')).toBeNull() })
-    // The manager lands the unary echo in the list store (its own package
-    // tests own that hop); the row re-labels from list state alone.
-    await runtime.sessions.updateSummary(SID, { displayTitle: '分叉 实验记录', title: '分叉 实验记录' })
-    await view.findByText('分叉 实验记录')
+    // The label wins over the Session's own title, which the fixture never changes.
+    await view.findByText('分叉实验记录')
     expect(view.queryByText('旧标题')).toBeNull()
     await runtime.dispose()
   })
 
   it('a rejected rename keeps the dialog open with the error surfaced', async () => {
     const runtime = await createRuntime()
-    const rename = vi.fn<ISession['rename']>(async () => ({
-      ok: false, error: new RemoteError('gateway/internal', 'title write failed', {}),
-    }))
+    const organization = provideOrganization(runtime)
+    organization.renameSession.mockRejectedValue(new Error('title write failed'))
     await runtime.sessions.add({
       id: SID,
       summary: { title: '旧标题', displayTitle: '旧标题', cwd: '/w/alpha' },
-      session: { rename },
+      session: { rename: vi.fn() },
     })
     await runtime.sessions.retainFor(runtime.ctx, SID, { source: 'mainView', facets: { conversation: true } }).ready
     await seedWorkspace(runtime)
@@ -226,8 +253,8 @@ describe('session rename through the assembled browser', () => {
     fireEvent.change(input, { target: { value: '新名' } })
     fireEvent.click(view.getByRole('button', { name: '重命名' }))
 
-    // Failure: the injected hop rethrows the business error; the dialog
-    // stays open with the alert and the row keeps its title.
+    // Failure: the injected hop rethrows the failure; the dialog stays open with
+    // the alert and the row keeps its title.
     const alert = await view.findByRole('alert')
     expect(alert.textContent).toContain('title write failed')
     expect(view.getByLabelText('会话名称')).toBeTruthy()

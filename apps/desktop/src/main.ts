@@ -484,9 +484,11 @@ async function main(): Promise<void> {
   // Copy comes from the same locale as the update prompts so the dialog
   // chrome and its content never mix languages.
   const showAbout = async (): Promise<void> => {
-    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
+    const answer = await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu,
+      message: locale.messages.aboutProduct,
       detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
-      buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
+      buttons: [locale.messages.updateAcknowledge, '❤ Give Back'], cancelId: 0 })
+    if (answer.response === 1) void shell.openExternal('https://ko-fi.com/krisstian')
   }
   const commandManager = new DesktopCommandManager({
     resources: process.resourcesPath,
@@ -1328,7 +1330,7 @@ async function main(): Promise<void> {
     shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
       enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
-    { label: 'Switch workspace source…', click: () => { chooseWorkspaceSource() } },
+    { label: currentDesktopLocale().messages.hostMenu, click: () => { chooseWorkspaceSource() } },
     { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
     ...process.platform === 'darwin' || process.platform === 'win32'
       ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],

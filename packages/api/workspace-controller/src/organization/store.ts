@@ -432,9 +432,11 @@ export class OrganizationStore {
           const current = this.table('session_meta').get(id) ?? {}
           const glyph = resolve(current.glyph)
           const color = resolveColor(current.color)
-          if (glyph === undefined && color === undefined) await this.table('session_meta').delete(id)
-          else {
+          if (glyph === undefined && color === undefined && current.title === undefined) {
+            await this.table('session_meta').delete(id)
+          } else {
             await this.table('session_meta').put(id, {
+              ...(current.title === undefined ? {} : { title: current.title }),
               ...(glyph === undefined ? {} : { glyph }),
               ...(color === undefined ? {} : { color }),
             })
@@ -442,6 +444,29 @@ export class OrganizationStore {
           return
         }
       }
+    })
+  }
+
+  /**
+   * Set or clear the sidebar label of one Session. The label lives beside the
+   * Session's glyph so renaming never needs the Session's own write handle,
+   * which a running or externally owned Session holds.
+   * @param id - Session identity.
+   * @param title - new label; `null` restores the Session's own title.
+   */
+  setSessionTitle(id: string, title: string | null): Promise<void> {
+    return this.enqueue(async () => {
+      const current = this.table('session_meta').get(id) ?? {}
+      const label = title === null ? undefined : this.requireTitle(title)
+      if (label === undefined && current.glyph === undefined && current.color === undefined) {
+        await this.table('session_meta').delete(id)
+        return
+      }
+      await this.table('session_meta').put(id, {
+        ...(label === undefined ? {} : { title: label }),
+        ...(current.glyph === undefined ? {} : { glyph: current.glyph }),
+        ...(current.color === undefined ? {} : { color: current.color }),
+      })
     })
   }
 
