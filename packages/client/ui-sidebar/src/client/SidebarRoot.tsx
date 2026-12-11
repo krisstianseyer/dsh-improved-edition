@@ -324,12 +324,13 @@ export function SidebarRoot({
               </span>
               <span className={css.brandName}>
                 {renderSlot('sidebar.brand.name', {}, {
+                  // The build version lives in the shell status bar, where it is readable;
+                  // the brand stays the product name and copies the build identity on click.
                   fallback: buildVersion === undefined
                     ? <span className={css.fallbackBrandName}>{t('brand.localBuild')}</span>
                     : (
-                      <span className={clsx(css.localBuildBrand, css.copyVersion)} data-copy-version onClick={copyVersion(buildVersion)}>
-                        <span className={css.localBuildTitle}>{t('brand.localBuild')}</span>
-                        <span className={css.buildVersion}>{buildVersion}</span>
+                      <span className={clsx(css.fallbackBrandName, css.copyVersion)} data-copy-version onClick={copyVersion(buildVersion)}>
+                        {t('brand.localBuild')}
                       </span>
                     ),
                 })}
