@@ -291,8 +291,8 @@ describe('SidebarRoot shell', () => {
     />)
 
     expect(screen.getByText('DSH Local Build')).toBeTruthy()
-    // The build identity lives in the shell status bar, not under the product name.
-    expect(screen.queryByText('v1.2.3-rc.4-0123456-dirty')).toBeNull()
+    // The build identity sits on the footer plate, never under the product name.
+    expect(screen.getByText('v1.2.3-rc.4-0123456-dirty').getAttribute('data-build-version')).not.toBeNull()
     expect(container.querySelector('svg')).not.toBeNull()
   })
 
@@ -317,7 +317,18 @@ describe('SidebarRoot shell', () => {
     />)
 
     expect(screen.getByText('DSH Local Build')).toBeTruthy()
-    expect(screen.queryByText(expected)).toBeNull()
+    expect(screen.getByText(expected).getAttribute('data-build-version')).not.toBeNull()
+  })
+
+  it('shows the build identity on the expanded footer plate and never in the rail', () => {
+    vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
+    mountShell()
+    const plate = screen.getByText('v1.2.3')
+    expect(plate.getAttribute('data-build-version')).not.toBeNull()
+    expect(plate.getAttribute('title')).toBe('v1.2.3')
+    cleanup()
+    mountShell({ collapsed: true, width: 56 })
+    expect(screen.queryByText('v1.2.3')).toBeNull()
   })
 
   it.each([false, true])('copies the local-build version from the fallback mark and name (darwin=%s)', async (darwin) => {
@@ -350,9 +361,9 @@ describe('SidebarRoot shell', () => {
     await act(async () => { fireEvent.click(screen.getByText('DSH Local Build')) })
     expect(writeText).toHaveBeenLastCalledWith('v1.2.3-abcdef0')
     expect(copiedToasts()).toEqual(['Version copied'])
-    // The brand itself keeps its title and copies the identity the status bar shows.
+    // The brand itself keeps its title; the footer plate carries the identity.
     expect(screen.getByText('DSH Local Build')).toBeTruthy()
-    expect(screen.queryByText('v1.2.3-abcdef0')).toBeNull()
+    expect(screen.getByText('v1.2.3-abcdef0').getAttribute('data-build-version')).not.toBeNull()
     act(() => { vi.advanceTimersByTime(4000) })
     expect(copiedToasts()).toEqual([])
 

@@ -440,6 +440,19 @@ export function SidebarRoot({
 
       {/* Footer actions stack above Settings in both sidebar widths. */}
       <div className={css.footArea}>
+        {/* The running build's identity sits where the eye already lands for
+            Settings, at a size meant to be read rather than squinted at. */}
+        {wide && buildVersion !== undefined && (
+          <button
+            type="button"
+            className={css.buildVersion}
+            data-build-version
+            title={buildVersion}
+            onClick={copyVersion(buildVersion)}
+          >
+            {buildVersion}
+          </button>
+        )}
         <div className={css.footerActions}>
           {renderSlot('sidebar.footer.action', { wide })}
         </div>

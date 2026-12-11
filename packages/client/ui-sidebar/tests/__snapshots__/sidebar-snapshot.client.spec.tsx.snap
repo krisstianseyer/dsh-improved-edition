@@ -254,6 +254,14 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
     <div
       class="footArea"
     >
+      <button
+        class="buildVersion"
+        data-build-version="true"
+        title="v1.2.3-rc.4-abc1234-dirty"
+        type="button"
+      >
+        v1.2.3-rc.4-abc1234-dirty
+      </button>
       <div
         class="footerActions"
       >
@@ -550,6 +558,14 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
     <div
       class="footArea"
     >
+      <button
+        class="buildVersion"
+        data-build-version="true"
+        title="v1.2.3-rc.4-abc1234-dirty"
+        type="button"
+      >
+        v1.2.3-rc.4-abc1234-dirty
+      </button>
       <div
         class="footerActions"
       >
@@ -714,6 +730,14 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
     <div
       class="footArea"
     >
+      <button
+        class="buildVersion"
+        data-build-version="true"
+        title="v1.2.3-rc.4-abc1234-dirty"
+        type="button"
+      >
+        v1.2.3-rc.4-abc1234-dirty
+      </button>
       <div
         class="footerActions"
       >

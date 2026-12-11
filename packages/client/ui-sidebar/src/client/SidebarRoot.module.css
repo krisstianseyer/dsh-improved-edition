@@ -871,6 +871,37 @@
   flex-direction: column;
 }
 
+/* Build identity: a full-width plate above the footer actions, sized so the
+   version reads at a glance. */
+.buildVersion {
+  flex: none;
+  margin: 0 10px 8px;
+  padding: 8px 12px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 26px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .buildVersion:hover {
+    background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
+  }
+}
+
+.buildVersion:focus-visible {
+  outline: 2px solid var(--dsw-alias-label-primary);
+  outline-offset: 2px;
+}
+
 .settingsArea,
 .footerActions {
   flex: none;
