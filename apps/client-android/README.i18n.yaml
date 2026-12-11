@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write apps/client-android/README.md
+/deepseek-harness-android-client:
+  en: 7beaac8982cbe2f6
+  zh: 910a2505068bdbc8
+/deepseek-harness-android-client/requirements:
+  en: e2c12ff8ab51ff15
+  zh: 992e5a0d35a2c2c7
+/deepseek-harness-android-client/install-the-apk:
+  en: 5ca4b62805186597
+  zh: ca489da8cae02952
+/deepseek-harness-android-client/first-run:
+  en: 1b581a236eb89734
+  zh: 671d3836364b1790
+/deepseek-harness-android-client/using-the-client:
+  en: f4d681351d8f7c8d
+  zh: 7cbfc3c53d9a6255
+/deepseek-harness-android-client/building:
+  en: 63dc97539c6a6406
+  zh: 71525e1f8d7ab708
+/deepseek-harness-android-client/building/sdk-setup-from-scratch:
+  en: 9dfb4648caa78acb
+  zh: 0d475098f8056cc5

@@ -52,7 +52,7 @@ export function connectPageHtml(): string {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>DeepSeek Harness</title>
+<title>DeepSeek Harness Enhanced Edition</title>
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; font-family: Verdana, "Segoe UI", system-ui, sans-serif; background: Canvas; color: CanvasText; }
@@ -69,7 +69,7 @@ export function connectPageHtml(): string {
 <body>
 <main>
   <h1>Where should this workspace run?</h1>
-  <p>Choose the computer you are on, or sign in to a DeepSeek Harness server over Tailscale or your network.</p>
+  <p>Choose the computer you are on, or sign in to a DeepSeek Harness Enhanced Edition server over Tailscale or your network.</p>
   <section>
     <button class="primary" id="local">Use this computer</button>
   </section>
@@ -111,7 +111,7 @@ export function openConnectWindow(onChoice: (intent: ConnectIntent) => void): Br
     maximizable: false,
     fullscreenable: false,
     show: false,
-    title: 'DeepSeek Harness',
+    title: 'DeepSeek Harness Enhanced Edition',
     backgroundColor: '#ffffff',
     webPreferences: {
       nodeIntegration: false,
@@ -156,7 +156,7 @@ export function openRemoteWindow(url: string): BrowserWindow {
     minWidth: 520,
     minHeight: 600,
     show: false,
-    title: 'DeepSeek Harness',
+    title: 'DeepSeek Harness Enhanced Edition',
     backgroundColor: '#0f1115',
     ...(process.platform === 'win32' ? {
       titleBarStyle: 'hidden' as const,

@@ -39,6 +39,12 @@ import {
   writeMacOSAppUpdateConfig,
 } from './macos-app-update-config.mjs'
 
+/** Product name shared by the packaged application, its installer, and its shortcuts. */
+export const DESKTOP_PRODUCT_NAME = 'DeepSeek Harness Enhanced Edition'
+
+/** URL scheme owned by this application; the upstream application owns `dsh`. */
+export const DESKTOP_PROTOCOL_SCHEME = 'dsh-enhanced'
+
 /**
  * Create electron-builder configuration from one release environment.
  * @param {NodeJS.ProcessEnv} env - Packaging environment.
@@ -114,19 +120,20 @@ export function createElectronBuilderConfig(
   const packaged = resolveDesktopBuildCommit(env)
   return {
     appId,
-    protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
+    protocols: [{ name: DESKTOP_PRODUCT_NAME, schemes: [DESKTOP_PROTOCOL_SCHEME] }],
     extraMetadata: {
+      productName: DESKTOP_PRODUCT_NAME,
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
     },
-    productName: 'DeepSeek Harness',
+    productName: DESKTOP_PRODUCT_NAME,
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
-    artifactName: `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
+    artifactName: `deepseek-harness-enhanced-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
     electronDist: buildPaths.electron,
@@ -178,7 +185,7 @@ export function createElectronBuilderConfig(
       // macOS matches the application locale against this bundle, not Electron Framework resources.
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
-        NSMicrophoneUsageDescription: 'DeepSeek Harness uses your microphone to transcribe speech into message drafts.',
+        NSMicrophoneUsageDescription: 'DeepSeek Harness Enhanced Edition uses your microphone to transcribe speech into message drafts.',
       },
       // Ad-hoc signing keeps the modified Electron executable runnable without a Developer ID.
       identity: unsigned ? '-' : macOSSigning?.signingIdentity,
@@ -261,7 +268,7 @@ export function createElectronBuilderConfig(
           : resolveWindowsUpdatePublisher(env.DSH_DESKTOP_WINDOWS_CER_FILE),
         signingHashAlgorithms: ['sha256'],
       },
-      // Improved Edition ships both an installer and a portable executable.
+      // Enhanced Edition ships both an installer and a portable executable.
       target: ['nsis', 'portable'],
     },
     linux: {
@@ -269,7 +276,7 @@ export function createElectronBuilderConfig(
       target: ['AppImage'],
     },
     nsis: {
-      artifactName: `deepseek-harness-improved-\${version}-windows-\${arch}${output.suffix}-setup.\${ext}`,
+      artifactName: `deepseek-harness-enhanced-\${version}-windows-\${arch}${output.suffix}-setup.\${ext}`,
       uninstallDisplayName: '${productName}',
       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
@@ -282,7 +289,7 @@ export function createElectronBuilderConfig(
       differentialPackage: true,
     },
     portable: {
-      artifactName: `deepseek-harness-improved-\${version}-windows-\${arch}${output.suffix}-portable.\${ext}`,
+      artifactName: `deepseek-harness-enhanced-\${version}-windows-\${arch}${output.suffix}-portable.\${ext}`,
     },
     detectUpdateChannel: false,
     // A fork can point electron-updater at any generic HTTPS feed, including GitHub Releases.

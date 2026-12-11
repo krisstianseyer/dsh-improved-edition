@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write apps/server/README.md
+/dsh-server-packaging:
+  en: 860922b4a289bb7d
+  zh: 50facf734eef6a9d
+/dsh-server-packaging/prerequisites:
+  en: 354c32409b55793e
+  zh: a2a2f053fd10363d
+/dsh-server-packaging/what-each-artifact-bundles:
+  en: a80b07f951157ddf
+  zh: b72b6f01d7924772
+/dsh-server-packaging/debian-package:
+  en: 7b543344bdf4a7cc
+  zh: 85c5a2b75173145a
+/dsh-server-packaging/windows-msi:
+  en: b213de4593e683e6
+  zh: 58cecad6133ad1f2
+/dsh-server-packaging/detected-listeners:
+  en: 24ceb022688b97ca
+  zh: 5302c7b584d4b721
+/dsh-server-packaging/password:
+  en: f1cf844fbe5e3989
+  zh: da97d1f6d8cd0836
+/dsh-server-packaging/remote-access:
+  en: 245aa9cd6dfe5b13
+  zh: b8b81d3ebb1badff
+/dsh-server-packaging/design-notes-and-blockers:
+  en: 1fb97b8bfe920dbc
+  zh: 3996247c021b309a
+/dsh-server-packaging/tests:
+  en: e8c87ec8676b054e
+  zh: 990e8cae348a194d

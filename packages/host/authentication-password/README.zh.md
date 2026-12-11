@@ -69,6 +69,13 @@ Cookie 相关实现有意保持自包含。Token 插件的浏览器会话实现�
 - [Token 认证](../authentication-token/README.zh.md) — 与本 Provider 并存的默认启动 Token 交换。
 
 <a id="model-experience"></a>
+## 开发备注
+
+非权威的工作笔记，不构成契约。
+
+- 限流器的失败次数、窗口与退避时长是 `login-limiter.ts` 中的常量；需要不同阈值的部署必须修改代码。
+- Cookie 签名对每条凭据记录使用一个密钥；更换该记录会一次性让所有浏览器失效，而不是逐个失效。
+
 ## 模型体验
 
 无，本插件认证 HTTP 调用方，不贡献任何模型输入。

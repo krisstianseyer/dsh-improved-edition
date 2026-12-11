@@ -1,5 +1,7 @@
 # DeepSeek Harness Linux desktop client
 
+English | [中文](README.zh.md)
+
 A thin Electron window for a DeepSeek Harness server running elsewhere with
 `dsh --profile web`. The client renders that server's own web UI; it bundles no Harness code,
 no model credentials, and no token injection.

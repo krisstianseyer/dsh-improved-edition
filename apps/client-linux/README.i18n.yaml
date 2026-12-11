@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write apps/client-linux/README.md
+/deepseek-harness-linux-desktop-client:
+  en: ee020aae3c68898a
+  zh: 80a89efc48e317aa
+/deepseek-harness-linux-desktop-client/install:
+  en: 3fff4f178b989cbc
+  zh: acb63f13d99eeb8f
+/deepseek-harness-linux-desktop-client/first-run:
+  en: 49645b99f97e16a6
+  zh: c5aa8c97b730df4f
+/deepseek-harness-linux-desktop-client/switching-servers:
+  en: afc339cce2a30d73
+  zh: a61f18183db45d2a
+/deepseek-harness-linux-desktop-client/security:
+  en: 1e367b8f39d54c77
+  zh: af20e6c78ffd77a1
+/deepseek-harness-linux-desktop-client/build:
+  en: 992c9b07bd254937
+  zh: 8b47bfd180508c0a
+/deepseek-harness-linux-desktop-client/icon:
+  en: 995ac8401ecae056
+  zh: d49904609d606af2

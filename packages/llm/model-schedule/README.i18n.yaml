@@ -10,10 +10,10 @@
   zh: 5523ed97b53790c6
 /deepseek-ai-dsh-llm-model-schedule/summary:
   en: 0aa4084df466ddbb
-  zh: 9db322a9079a8801
+  zh: 0d4cc9a940476684
 /deepseek-ai-dsh-llm-model-schedule/table-of-contents:
   en: d152484eb41ac6b4
-  zh: 69ac4549b9c62930
+  zh: d7d5cf21ecd8490a
 /deepseek-ai-dsh-llm-model-schedule/use-this-package:
   en: c0e3ed4280b158b8
   zh: c4e96ced53befbc7
@@ -28,7 +28,7 @@
   zh: 6eb78656420aa552
 /deepseek-ai-dsh-llm-model-schedule/understand-the-implementation/hook-choice:
   en: a0baf37aadbc2dcc
-  zh: 8e15b07b1ebc3194
+  zh: f83dbe5ac6c9b5b5
 /deepseek-ai-dsh-llm-model-schedule/understand-the-implementation/validation-limit:
   en: 3382c694ac3fab75
   zh: 6bcd536c0709e33d
@@ -38,6 +38,9 @@
 /deepseek-ai-dsh-llm-model-schedule/further-exploration:
   en: 8411100558e0e983
   zh: 7eb4fbf00189ec09
+/deepseek-ai-dsh-llm-model-schedule/dev-note:
+  en: 257af152c2c0ab1b
+  zh: 1f17218736840d26
 /deepseek-ai-dsh-llm-model-schedule/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -55,7 +58,7 @@
   zh: 8059d43967f00daf
 /deepseek-ai-dsh-llm-model-schedule/known-limitations-and-deferred-work:
   en: eb1eee666c73052d
-  zh: a16c6c165b811d1a
+  zh: cbf00d38442a2700
 /deepseek-ai-dsh-llm-model-schedule/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: ec8a5a2380ae1fd6

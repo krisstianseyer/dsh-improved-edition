@@ -30,11 +30,15 @@ Status: implemented
 
 全局开关保存在设置文档而不是进程状态里，`setEnabled` 写入该文档，因此一个字段就是唯一权威。按要求 `model-schedule.json` 直接位于 `$DSH_HOME` 下；home 路径分类指南会把新文件放在 `state/` 下。
 
-## Alternatives
+## Alternatives considered
 
 - **在 `agent/turn-stopping` 做异步校验** —— 合法，但每个窗口都会晚一个回合生效，窗口开启后的首个回合永远不会切换。
 - **把任何记录选择的会话都 pin 住** —— 最简单的人工覆盖检测，但也是错的：它会在创建时 pin 住新会话并禁用整个功能。
 - **通过 `agent/request` 选择** —— 该钩子必须保持已固定的提供方、模型与推理强度，因此无法切换。
+
+## Consequences
+
+切换从不拖延回合：认领监听器同步选择，窗口路由无法解析时该回合的模型请求直接失败，而不是占住队列。插件不会自动 pin 任何会话，因此日志中的 `model/selection` 是某回合由窗口路由执行的唯一记录。pin 文件在 `$DSH_HOME` 下直接放入一个持久状态文件，位于 home 路径指南分配的 `state/` 分类之外；在设置卡片获得控件之前，人工 pin 只能通过 API 使用。
 
 ## Verification
 

@@ -1,5 +1,7 @@
 # DeepSeek Harness Android client
 
+English | [中文](README.zh.md)
+
 Thin Android client for a remote DeepSeek Harness server: a single-activity WebView wrapper with a
 server-address screen. The app renders the server's Web GUI; it contains no agent logic of its own.
 

@@ -67,6 +67,13 @@ The Cookie helpers are deliberately self-contained. The Token plugin's browser-s
 - [Token authentication](../authentication-token/README.md) — the default launch-token exchange that keeps working beside this provider.
 
 <a id="model-experience"></a>
+## Dev Note
+
+Non-authoritative working notes, not a contract.
+
+- The limiter's failure count, window, and setback are constants in `login-limiter.ts`; a deployment that needs different thresholds needs a code change.
+- Cookie signing uses one key per credential record; rotating the record invalidates every browser at once rather than one at a time.
+
 ## Model Experience
 
 None, as the plugin authenticates HTTP callers and contributes no model input.

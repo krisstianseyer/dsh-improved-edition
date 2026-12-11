@@ -80,6 +80,14 @@ interface Config {
   /** Listen port; zero requests an OS-assigned port. */
   port: number
   /**
+   * Further endpoints serving the same application beside the primary one, for
+   * a deployment reached through two networks at once. Each entry binds one
+   * concrete address over plain HTTP; every endpoint shares the route table,
+   * admitted Peers, upgrade handler, and disposal.
+   * @default []
+   */
+  listeners?: WebListenerConfig[]
+  /**
    * Serve HTTPS with this certificate and key instead of plain HTTP. Both files
    * are read once, before the listener binds: an unreadable or empty file,
    * invalid PEM, or a key that does not match the certificate rejects

@@ -30,11 +30,15 @@ The Session controller records a person's model choice with the same `agent.mode
 
 The master switch stays in the settings document rather than in process state, and `setEnabled` writes that document, so one field is the single authority. `model-schedule.json` sits directly under `$DSH_HOME` as requested; the home-path categories guide would place a new file under `state/`.
 
-## Alternatives
+## Alternatives considered
 
 - **`agent/turn-stopping` with asynchronous validation** — legal, but every window takes effect one turn late and the first turn after a window opens never switches.
 - **Pinning every Session that records a selection** — simplest manual-override detection, and wrong: it pins fresh Sessions at creation and disables the feature.
 - **Selecting through `agent/request`** — that hook must keep the captured provider, model, and effort, so it cannot switch.
+
+## Consequences
+
+The switch never delays a turn: the claim listener selects synchronously, so an unresolvable route fails that turn's model request instead of holding the queue. Nothing pins a Session automatically, so the transcript's `model/selection` is the only record that a turn ran on a window's route. The pin file places one durable state file directly under `$DSH_HOME`, outside the `state/` category the home-path guide assigns; manual pins stay API-only until the settings card grows a control.
 
 ## Verification
 

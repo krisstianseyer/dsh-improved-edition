@@ -198,11 +198,9 @@ export interface Config {
   port: number
   /**
    * Further endpoints serving the same application beside the primary one, for
-   * a deployment reached through two networks at once — for example one
-   * Tailscale address and one LAN address. Each endpoint owns its own bind
-   * address, port, and TLS pair, and every endpoint admits requests through the
-   * same Host/Origin fence, so a non-loopback endpoint still needs its
-   * authority in Connection's `trustedHosts` or the browser is refused.
+   * a deployment reached through two networks at once. Each entry binds one
+   * concrete address over plain HTTP; every endpoint shares the route table,
+   * admitted Peers, upgrade handler, and disposal.
    * @default []
    */
   listeners?: WebListenerConfig[]

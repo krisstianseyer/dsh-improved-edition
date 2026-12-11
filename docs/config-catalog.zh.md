@@ -276,7 +276,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-api-session-controller`
 
 - `inject`: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `llm` · `remoteAccess` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `typertGateway` · `workspaceRegistry`
-- `source`: [`packages/api/session-controller/src/index.ts:71`](../packages/api/session-controller/src/index.ts)
+- `source`: [`packages/api/session-controller/src/index.ts:73`](../packages/api/session-controller/src/index.ts)
 
 ```ts config-catalog
 /** Session Controller deployment policy. */
@@ -361,8 +361,8 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-api-workspace-controller`
 
-- `inject`: `remoteAccess` · `typert` · `workspaceRegistry`
-- `source`: [`packages/api/workspace-controller/src/index.ts:39`](../packages/api/workspace-controller/src/index.ts)
+- `inject`: `remoteAccess` · `typert` · `workspaceRegistry` · `storageDomain`
+- `source`: [`packages/api/workspace-controller/src/index.ts:54`](../packages/api/workspace-controller/src/index.ts)
 
 ```ts config-catalog
 /** First-use directory policy for the Host account. */
@@ -910,13 +910,15 @@ export interface ExcelLimits {
 ## `@deepseek-ai/dsh-client-ui-theme`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-theme/src/index.ts:20`](../packages/client/ui-theme/src/index.ts)
+- `source`: [`packages/client/ui-theme/src/index.ts:21`](../packages/client/ui-theme/src/index.ts)
 
 ```ts config-catalog
 /** Runtime preferences projected to the browser. */
 export interface Config {
   /** Browser palette preference. */
   preference: Volatile<ThemePreference>
+  /** Brand accent color as a normalized `#rrggbb` value. */
+  accentColor: Volatile<string>
   /** Browser font size in pixels. */
   fontSize: Volatile<number>
   /** Code-block font size in pixels. */
@@ -2338,6 +2340,27 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-host-authentication-desktop -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-host-authentication-password -->
+<a id="deepseek-aidsh-host-authentication-password"></a>
+
+## `@deepseek-ai/dsh-host-authentication-password`
+
+- `inject`: `connection` · `connection.authentication` · `credentials`
+- `source`: [`packages/host/authentication-password/src/index.ts:41`](../packages/host/authentication-password/src/index.ts)
+
+```ts config-catalog
+/** Server-password authentication configuration. */
+export interface Config {
+  /** Environment variable holding the plaintext password; absent or empty disables this provider. */
+  passwordVariable: string
+  /** Absolute browser Cookie lifetime in days; default 30. */
+  cookieMaxAgeDays: number
+  /** Application name shown by the sign-in document; default `DeepSeek Harness`. */
+  realmLabel: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-host-authentication-password -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-host-authentication-token -->
 <a id="deepseek-aidsh-host-authentication-token"></a>
 
@@ -2462,7 +2485,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-host-webserver`
 
-- `source`: [`packages/host/webserver/src/index.ts:171`](../packages/host/webserver/src/index.ts)
+- `source`: [`packages/host/webserver/src/index.ts:186`](../packages/host/webserver/src/index.ts)
 
 ```ts config-catalog
 /** Web server listen, TLS, and response-compression config. */
@@ -2480,6 +2503,14 @@ export interface Config {
   /** Listen port; zero requests an OS-assigned port. */
   port: number
   /**
+   * Further endpoints serving the same application beside the primary one, for
+   * a deployment reached through two networks at once. Each entry binds one
+   * concrete address over plain HTTP; every endpoint shares the route table,
+   * admitted Peers, upgrade handler, and disposal.
+   * @default []
+   */
+  listeners?: WebListenerConfig[]
+  /**
    * Serve HTTPS with this certificate and key instead of plain HTTP. Both files
    * are read once, before the listener binds: an unreadable or empty file,
    * invalid PEM, or a key that does not match the certificate rejects
@@ -2494,6 +2525,21 @@ export interface Config {
   compressionLevel?: number
   /** Minimum known response length eligible for gzip; unknown-length streams are eligible. @default 1024 */
   compressionThresholdBytes?: number
+}
+
+/**
+ * One additional listen endpoint of the same application. Every endpoint
+ * serves the identical route table, admission policy, and Peer set; only its
+ * bind address, port, and TLS material differ.
+ */
+export interface WebListenerConfig {
+  /**
+   * Bind address for this endpoint, under the same rules as {@link Config.host}:
+   * one concrete IPv4 or IPv6 literal of a local interface, never a wildcard.
+   */
+  host: string
+  /** Listen port for this endpoint; zero requests an OS-assigned port. */
+  port: number
 }
 
 /**
@@ -2738,6 +2784,48 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-mock -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-model-schedule -->
+<a id="deepseek-aidsh-llm-model-schedule"></a>
+
+## `@deepseek-ai/dsh-llm-model-schedule`
+
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/llm/model-schedule/src/index.ts:46`](../packages/llm/model-schedule/src/index.ts)
+
+```ts config-catalog
+/** Deployable configuration; every field is live so the settings document can edit it. */
+export interface Config {
+  /** Master switch. False leaves every Session's model selection untouched. */
+  enabled: Volatile<boolean>
+  /** IANA zone whose wall clock places the windows. */
+  timeZone: Volatile<string>
+  /** Windows in priority order; the first one covering the current instant wins. */
+  windows: Volatile<ModelScheduleWindow[]>
+  /** Pin file path; omitted stores `$DSH_HOME/model-schedule.json`. */
+  pinsFile: Volatile<string | undefined>
+}
+
+/** One scheduled route window in local wall-clock time. */
+export interface ModelScheduleWindow {
+  /** Day filter; a cross-midnight window is judged by its starting day. */
+  days: ModelScheduleDays
+  /** Local start time as `HH:MM`, inclusive. */
+  start: string
+  /** Local end time as `HH:MM`, exclusive; an end at or before the start continues on the next day. */
+  end: string
+  /** Provider route the window selects. */
+  provider: string
+  /** Provider-owned model id the window selects. */
+  model: string
+  /** Adapter-owned reasoning effort; omission follows the adapter default. */
+  reasoningEffort?: string
+}
+
+/** Day filter of one window, judged by the local date the window starts on. */
+export type ModelScheduleDays = 'all' | 'weekdays' | 'weekends'
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-model-schedule -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-pi-ai -->
 <a id="deepseek-aidsh-llm-pi-ai"></a>

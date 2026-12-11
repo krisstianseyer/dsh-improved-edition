@@ -112,6 +112,13 @@ No validation point exists between the claim and the loop's read of `agent.model
 -----
 
 <a id="model-experience"></a>
+## Dev Note
+
+Non-authoritative working notes, not a contract.
+
+- The pin file lives directly under `$DSH_HOME`; the home-path categories would place new state under `state/`, so a later move needs a migration.
+- Manual pinning has service methods but no settings control; the card edits only the switch, zone, and windows.
+
 ## Model Experience
 
 ### Scheduled route selection

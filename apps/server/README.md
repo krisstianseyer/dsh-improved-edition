@@ -1,5 +1,7 @@
 # DSH Server packaging
 
+English | [中文](README.zh.md)
+
 Debian and Windows packaging for the headless `dsh --profile web` server: the browser GUI, remote password sign-in, and listeners on the addresses the install detects.
 
 This package owns two release artifacts, both written to `releases/<version>/` at the repository root:

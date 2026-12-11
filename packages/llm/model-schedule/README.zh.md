@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-llm-model-schedule` 按本地时间切换会话模型：当某个时间窗口覆盖指定 IANA 时区的当前时间时，下一个回合会为该会话记录该窗口的提供方、模型与推理强度。pin 可以让单个会话不再被切换，`enabled` 字段是部署级的全局开关。窗口列表、时区和开关都是即时设置，因此 Web 客户端无需重启 Host 即可编辑。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -86,6 +86,7 @@ pin 文件是 JSON：`{"version": 1, "pins": {"<会话 id>": "<provider>/<model>
 
 同一回合的后续步骤也会触发认领事件，因此插件按会话记录已服务的回合号，每个回合最多切换一次。所选路由是持久的：`select()` 追加一条 `model/selection` 会话事件，因此日志记录了哪些回合由哪个模型产生，切换也能在恢复后保留。
 
+<a id="validation-limit"></a>
 ### 校验限制
 
 从认领事件到循环读取 `agent.model.current()` 之间没有校验点：`ctx.llm.resolveCallConfig` 是异步的，排队微任务不可能在循环的同步读取之前运行。因此插件直接选择窗口的路由，不向适配器确认它能否解析，并依赖设置编辑器只保存实时模型目录提供的路由。在组合配置里手写的 `windows` 条目会被原样选中；未知路由表现为该回合失败的模型请求。
@@ -105,13 +106,20 @@ pin 文件是 JSON：`{"version": 1, "pins": {"<会话 id>": "<provider>/<model>
 <a id="further-exploration"></a>
 ## 延伸阅读
 
-- [LLM 分组说明](../README.md) —— 同组的模型提供方与模型路由包。
-- [设置](../../settings/settings/README.md) —— 可编辑字段背后的持久用户设置接缝。
-- [生成的配置目录](../../../docs/config-catalog.md#deepseek-aidsh-llm-model-schedule) —— 全部可接受字段及其源码声明。
+- [LLM 分组说明](../README.zh.md) —— 同组的模型提供方与模型路由包。
+- [设置](../../settings/settings/README.zh.md) —— 可编辑字段背后的持久用户设置接缝。
+- [生成的配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-llm-model-schedule) —— 全部可接受字段及其源码声明。
 
 -----
 
 <a id="model-experience"></a>
+## 开发备注
+
+非权威的工作笔记，不构成契约。
+
+- pin 文件直接位于 `$DSH_HOME` 下；home 路径分类会把新状态放进 `state/`，日后迁移需要配套迁移逻辑。
+- 人工 pin 有服务方法但没有设置控件；卡片只编辑开关、时区与窗口。
+
 ## 模型体验
 
 ### 按时间表选择路由
@@ -134,7 +142,7 @@ pin 文件是 JSON：`{"version": 1, "pins": {"<会话 id>": "<provider>/<model>
 
 这些限制界定了时间表能覆盖的范围，属于当前包的约束。
 
-- **选择时不经过适配器校验** —— 窗口路由未经 `ctx.llm.resolveCallConfig` 解析即被记录；见[校验限制](#校验限制)。
+- **选择时不经过适配器校验** —— 窗口路由未经 `ctx.llm.resolveCallConfig` 解析即被记录；见[校验限制](#validation-limit)。
 - **人工选择不会自动 pin** —— 会话控制器通过 `agent.model.select()` 记录人工选择，也不会发出可区分的事件，因此插件无法区分人工选择与自身的选择。`pin(sessionId, selection)` 是唯一的 pin 途径，目前没有客户端界面调用它。
 - **每回合只切换一次** —— 跨越两个窗口的回合会保持开启时的路由，直到下一个回合。
 - **pin 以会话 id 为单位** —— fork 出的会话带有父会话的记录但不带 pin，它会在首个回合跟随时间表。

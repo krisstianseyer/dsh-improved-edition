@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for 2026-12-10-model-schedule.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-10-model-schedule.md
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have:
+  en: 1fc754958a2ca0b7
+  zh: 2f2e0740307ca41e
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/problem:
+  en: 57a038a852397e62
+  zh: bf6bb2817ff54c62
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/decision:
+  en: c9cbc0b117aedc09
+  zh: d28c12272bd225e3
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/decision/the-claim-is-the-only-safe-hook:
+  en: ddaa066dd5e69f85
+  zh: df8340bbae7a6969
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/decision/selection-carries-no-adapter-validation:
+  en: 90b9fcc47f3b6203
+  zh: a2dabe2bb27ab98c
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/decision/pins-are-explicit-and-manual-detection-is-deliberately-absent:
+  en: 7475a37798ca38fa
+  zh: 02eb9b0a698fe451
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/alternatives-considered:
+  en: b9a7eccd3bab0187
+  zh: 8d34a2dd3352b6f8
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/consequences:
+  en: 2a39aa5d4bff29f5
+  zh: 57e8c5ff29f70a48
+/agent-note-wall-clock-model-switching-claim-time-selection-and-the-validation-it-cannot-have/verification:
+  en: 26675b7299706c7a
+  zh: aaa382d3a7db5299
