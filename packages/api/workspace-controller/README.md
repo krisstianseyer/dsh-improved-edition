@@ -42,6 +42,14 @@ The [Workspace registry](../../workspace/workspace/README.md#first-use-workspace
 | `documentsDirectory` | System Documents directory | Fully qualified Host directory override |
 | `documentsLookupTimeoutMs` | `10000` | Positive maximum duration of OS directory lookup, in milliseconds |
 
+### Organization: Projects, folders, and node labels
+
+The `organization` storage domain layers display-only records over existing identities and never owns a Session log or a Workspace registration. `projects` are nested groups above Workspaces; `folders` are nested groups inside one Workspace holding Session ids; `workspace_meta` holds a Workspace's Project membership, glyph, and accent; `session_meta` holds a Session's sidebar label, glyph, and accent. Records are authoritative rows, so a malformed one fails the domain open instead of being skipped.
+
+`setOrganizationGlyph` and `setOrganizationSessionTitle` share one write path. A sidebar label lives beside the glyph rather than in the Session log, so renaming works while the Session runs or is owned by another Client, which is exactly when a log write is refused. The label replaces the row title only; the Session's own title stays in the log and in the conversation header. Passing `title: null` clears it.
+
+`deleteFolder` removes a folder and its descendant folders and returns their Sessions to the Workspace root; the Session logs are untouched and `deleteSessions` is refused in this build. Every organization command answers with the complete `OrganizationSnapshot`, and `followOrganization` republishes one baseline plus complete snapshots, so Clients replace state per frame instead of reconciling rows.
+
 Documents lookup holds the registry mutation queue, so other Workspace mutations, including registration of a picked directory, can wait up to `documentsLookupTimeoutMs`. Cancellation can stop the lookup; after resolution succeeds, it does not roll back creation or registration.
 
 -----

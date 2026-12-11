@@ -529,6 +529,14 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
         ...(parentId === undefined ? {} : { parentId }),
       })
     },
+    renameFolder: async (folderId, title) => {
+      if (organization === undefined) throw new Error('organization is unavailable')
+      await organization.renameFolder(folderId, title)
+    },
+    deleteFolder: async (folderId) => {
+      if (organization === undefined) throw new Error('organization is unavailable')
+      await organization.deleteFolder(folderId)
+    },
     fileSession: async (workspaceId, sessionId, folderId) => {
       await organization?.placeSession(workspaceId, sessionId, folderId)
     },

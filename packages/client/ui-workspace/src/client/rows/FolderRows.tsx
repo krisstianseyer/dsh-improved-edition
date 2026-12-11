@@ -1,9 +1,10 @@
 /** Workspace folder tree: nested folder rows with their Session members. */
 
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import {
-  IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconFolderCloseRegular,
-  IconFolderOpenOutlineRegular, IconPlusOutlineRegular, IconSparkleRegular,
+  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconEditOutlineRegular,
+  IconFolderCloseRegular, IconFolderOpenOutlineRegular, IconPlusOutlineRegular, IconSparkleRegular,
+  IconTrashOutlineRegular, Modal,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   FolderId, OrganizationSnapshot, WorkspaceFolderView, WorkspaceId,
@@ -24,6 +25,8 @@ interface FolderRowsProps {
   readonly renderSession: (node: SessionNode) => ReactNode
   readonly fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
   readonly createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
+  readonly renameFolder: (folderId: FolderId, title: string) => Promise<void>
+  readonly deleteFolder: (folderId: FolderId) => Promise<void>
   readonly customizeFolder: (folder: WorkspaceFolderView) => void
   readonly t: WorkspaceBrowserProps['t']
 }
@@ -43,6 +46,40 @@ function buildTree(folders: readonly WorkspaceFolderView[]): TreeNode[] {
     else parent.children.push(node)
   }
   return roots
+}
+
+interface FolderRenameInputProps {
+  readonly title: string
+  readonly depth: number
+  readonly onCommit: (title: string) => void
+  readonly onCancel: () => void
+  readonly t: FolderRowsProps['t']
+}
+
+function FolderRenameInput({ title, depth, onCommit, onCancel, t }: FolderRenameInputProps) {
+  const [value, setValue] = useState(title)
+  return (
+    <form
+      className={css.createRow}
+      style={{ paddingLeft: `${depth * 14 + 24}px` }}
+      onSubmit={(event) => {
+        event.preventDefault()
+        const next = value.trim()
+        if (next === '') return
+        onCommit(next)
+      }}
+    >
+      <input
+        className={css.createInput}
+        autoFocus
+        value={value}
+        aria-label={t('folders.renameField')}
+        onChange={(event) => { setValue(event.target.value) }}
+        onKeyDown={(event) => { if (event.key === 'Escape') onCancel() }}
+        onBlur={() => { onCancel() }}
+      />
+    </form>
+  )
 }
 
 interface FolderCreateInputProps {
@@ -84,12 +121,25 @@ function FolderCreateInput({ parentId, depth, onCreate, t }: FolderCreateInputPr
  * @returns the folder rows.
  */
 export function FolderRows({
-  workspaceId, folders, sessionsById, renderSession, fileSession, createFolder, customizeFolder, t,
+  workspaceId, folders, sessionsById, renderSession, fileSession, createFolder, renameFolder, deleteFolder,
+  customizeFolder, t,
 }: FolderRowsProps) {
   const tree = useMemo(() => buildTree(folders), [folders])
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [creating, setCreating] = useState<string | null>(null)
   const [dropping, setDropping] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<WorkspaceFolderView | null>(null)
+  const [deleting, setDeleting] = useState<WorkspaceFolderView | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Declared above the empty-state return so both branches run the same hooks.
+  const closeDelete = useCallback((): void => { setDeleting(null) }, [])
+  const confirmDelete = useCallback((): void => {
+    if (deleting === null) return
+    const target = deleting
+    void deleteFolder(target.folderId).then(() => { setDeleting(null) }).catch((reason: unknown) => {
+      setDeleteError(reason instanceof Error ? reason.message : String(reason))
+    })
+  }, [deleteFolder, deleting])
   if (tree.length === 0 && creating === null) {
     return (
       <button
@@ -131,6 +181,24 @@ export function FolderRows({
   const renderNode = (node: TreeNode, depth: number): ReactNode => {
     const { folder } = node
     const expanded = !collapsed.has(folder.folderId)
+    if (renaming?.folderId === folder.folderId) {
+      return (
+        <div key={folder.folderId} className={css.node}>
+          <FolderRenameInput
+            title={folder.title}
+            depth={depth}
+            // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- consumed by the inline folder editor.
+            onCommit={(title) => {
+              setRenaming(null)
+              if (title !== folder.title) void renameFolder(folder.folderId, title)
+            }}
+            // oxlint-disable-next-line react-perf/jsx-no-new-function-as-prop -- consumed by the inline folder editor.
+            onCancel={() => { setRenaming(null) }}
+            t={t}
+          />
+        </div>
+      )
+    }
     const members = folder.sessionIds.flatMap((id) => {
       const session = sessionsById.get(id)
       return session === undefined ? [] : [session]
@@ -169,8 +237,17 @@ export function FolderRows({
               fallback={expanded ? <IconFolderOpenOutlineRegular size={14} /> : <IconFolderCloseRegular size={14} />}
             />
           </span>
-          <span className={css.folderTitle}>{folder.title}</span>
+          <span className={css.folderTitle} onDoubleClick={() => { setRenaming(folder) }}>{folder.title}</span>
           <span className={css.count}>{members.length}</span>
+          <button
+            type="button"
+            className={css.addSub}
+            aria-label={t('folders.rename')}
+            title={t('folders.rename')}
+            onClick={() => { setRenaming(folder) }}
+          >
+            <IconEditOutlineRegular size={11} />
+          </button>
           <button
             type="button"
             className={css.addSub}
@@ -188,6 +265,15 @@ export function FolderRows({
             onClick={() => { setCreating(folder.folderId) }}
           >
             <IconPlusOutlineRegular size={11} />
+          </button>
+          <button
+            type="button"
+            className={css.addSub}
+            aria-label={t('folders.delete')}
+            title={t('folders.delete')}
+            onClick={() => { setDeleting(folder); setDeleteError(null) }}
+          >
+            <IconTrashOutlineRegular size={11} />
           </button>
         </div>
         {expanded && (
@@ -229,6 +315,25 @@ export function FolderRows({
         <IconPlusOutlineRegular size={12} />
         {t('folders.add')}
       </button>
+      {deleting !== null && (
+        <Modal
+          open
+          onClose={closeDelete}
+          closeLabel={t('close')}
+          title={t('folders.delete')}
+          description={t('folders.deleteConfirm', { name: deleting.title })}
+          footer={(
+            <>
+              <Button variant="outline" onClick={closeDelete}>{t('cancel')}</Button>
+              <Button variant="outline" onClick={confirmDelete}>
+                {t('folders.delete')}
+              </Button>
+            </>
+          )}
+        >
+          {deleteError !== null && <div role="alert">{deleteError}</div>}
+        </Modal>
+      )}
     </div>
   )
 }

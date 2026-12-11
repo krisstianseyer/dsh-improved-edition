@@ -344,6 +344,10 @@ export type WorkspaceBrowserInjected = {
   createWorkspace: (input: { path: string }) => Promise<WorkspaceView>
   /** Create a folder (or subfolder) inside one Workspace. */
   createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
+  /** Rename one folder in place. */
+  renameFolder: (folderId: FolderId, title: string) => Promise<void>
+  /** Delete one folder and its descendants; its Sessions return to the Workspace root. */
+  deleteFolder: (folderId: FolderId) => Promise<void>
   /** Place a Session into one folder of its Workspace, or at the Workspace root. */
   fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
   /** Open the glyph editor for one folder. */

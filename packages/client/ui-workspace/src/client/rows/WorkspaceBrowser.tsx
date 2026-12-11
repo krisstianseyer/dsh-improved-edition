@@ -406,6 +406,10 @@ type SessionTreeProps = Pick<
   organization: OrganizationSnapshot
   /** Create a folder (or subfolder) inside the active Workspace. */
   createFolder: (workspaceId: WorkspaceId, title: string, parentId?: FolderId) => Promise<void>
+  /** Rename one folder in place. */
+  renameFolder: (folderId: FolderId, title: string) => Promise<void>
+  /** Delete one folder and its descendants; its Sessions return to the Workspace root. */
+  deleteFolder: (folderId: FolderId) => Promise<void>
   /** Move a Session into a folder of its Workspace, or to the Workspace root. */
   fileSession: (workspaceId: WorkspaceId, sessionId: SessionId, folderId?: FolderId) => Promise<void>
   /** Open the glyph editor for one folder. */
@@ -476,7 +480,7 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
-  organization, createFolder, fileSession, customizeFolder, sessionMeta,
+  organization, createFolder, renameFolder, deleteFolder, fileSession, customizeFolder, sessionMeta,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -795,6 +799,8 @@ function SessionTree({
             renderSession={renderSessionRow}
             fileSession={fileSession}
             createFolder={createFolder}
+            renameFolder={renameFolder}
+            deleteFolder={deleteFolder}
             customizeFolder={customizeFolder}
             t={t}
           />
@@ -1104,6 +1110,8 @@ export function WorkspaceBrowser({
   unarchiveSession,
   createWorkspace,
   createFolder,
+  renameFolder,
+  deleteFolder,
   fileSession,
   customizeFolder,
   searchSessions,
@@ -1690,6 +1698,8 @@ export function WorkspaceBrowser({
                 ungroupedSessionIds={orderedUngroupedSessionIds}
                 organization={organization}
                 createFolder={createFolder}
+                renameFolder={renameFolder}
+                deleteFolder={deleteFolder}
                 fileSession={fileSession}
                 customizeFolder={customizeFolder}
                 sessionMeta={sessionMeta}

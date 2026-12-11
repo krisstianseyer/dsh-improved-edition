@@ -156,6 +156,8 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     insertWorkspaceBefore: vi.fn(async () => {}),
     createWorkspace: vi.fn(async () => workspace('created', [])),
     createFolder: vi.fn(async () => {}),
+    renameFolder: vi.fn(async () => {}),
+    deleteFolder: vi.fn(async () => {}),
     fileSession: vi.fn(async () => {}),
     customizeFolder: vi.fn(),
     useDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => true, subscribe: () => () => {} }),
