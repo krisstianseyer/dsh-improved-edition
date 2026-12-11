@@ -107,7 +107,7 @@ export class OrganizationStore {
     return this.domain.close()
   }
 
-  private table<K extends 'projects' | 'folders' | 'workspaceMeta' | 'sessionMeta'>(name: K) {
+  private table<K extends 'projects' | 'folders' | 'workspace_meta' | 'session_meta'>(name: K) {
     return this.domain.table(name)
   }
 
@@ -128,9 +128,9 @@ export class OrganizationStore {
       const record = this.table('folders').get(id)
       return record === undefined ? [] : [{ id, record }]
     })
-    const workspaceMeta = [...this.table('workspaceMeta').entries()]
+    const workspaceMeta = [...this.table('workspace_meta').entries()]
       .map(([id, record]) => ({ id, record }))
-    const sessionMeta = [...this.table('sessionMeta').entries()]
+    const sessionMeta = [...this.table('session_meta').entries()]
       .map(([id, record]) => ({ id, record }))
     return { projects, folders, workspaceMeta, sessionMeta }
   }
@@ -212,9 +212,9 @@ export class OrganizationStore {
       for (const entry of data.workspaceMeta) {
         if (entry.record.projectId !== undefined && doomed.has(entry.record.projectId)) {
           const { glyph, color } = entry.record
-          if (glyph === undefined && color === undefined) await this.table('workspaceMeta').delete(entry.id)
+          if (glyph === undefined && color === undefined) await this.table('workspace_meta').delete(entry.id)
           else {
-            await this.table('workspaceMeta').put(entry.id, {
+            await this.table('workspace_meta').put(entry.id, {
               ...(glyph === undefined ? {} : { glyph }),
               ...(color === undefined ? {} : { color }),
             })
@@ -235,8 +235,8 @@ export class OrganizationStore {
   assignWorkspace(workspaceId: string, projectId?: string): Promise<void> {
     return this.enqueue(async () => {
       if (projectId !== undefined) this.requireProject(projectId)
-      const current = this.table('workspaceMeta').get(workspaceId) ?? {}
-      await this.table('workspaceMeta').put(workspaceId, {
+      const current = this.table('workspace_meta').get(workspaceId) ?? {}
+      await this.table('workspace_meta').put(workspaceId, {
         ...current,
         ...(projectId === undefined ? { projectId: undefined } : { projectId }),
       })
@@ -414,13 +414,13 @@ export class OrganizationStore {
           return
         }
         case 'workspace': {
-          const current = this.table('workspaceMeta').get(id) ?? {}
+          const current = this.table('workspace_meta').get(id) ?? {}
           const glyph = resolve(current.glyph)
           const color = resolveColor(current.color)
           if (glyph === undefined && color === undefined && current.projectId === undefined) {
-            await this.table('workspaceMeta').delete(id)
+            await this.table('workspace_meta').delete(id)
           } else {
-            await this.table('workspaceMeta').put(id, {
+            await this.table('workspace_meta').put(id, {
               ...(current.projectId === undefined ? {} : { projectId: current.projectId }),
               ...(glyph === undefined ? {} : { glyph }),
               ...(color === undefined ? {} : { color }),
@@ -429,12 +429,12 @@ export class OrganizationStore {
           return
         }
         case 'session': {
-          const current = this.table('sessionMeta').get(id) ?? {}
+          const current = this.table('session_meta').get(id) ?? {}
           const glyph = resolve(current.glyph)
           const color = resolveColor(current.color)
-          if (glyph === undefined && color === undefined) await this.table('sessionMeta').delete(id)
+          if (glyph === undefined && color === undefined) await this.table('session_meta').delete(id)
           else {
-            await this.table('sessionMeta').put(id, {
+            await this.table('session_meta').put(id, {
               ...(glyph === undefined ? {} : { glyph }),
               ...(color === undefined ? {} : { color }),
             })

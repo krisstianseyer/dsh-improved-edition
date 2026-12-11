@@ -63,7 +63,7 @@ export const organizationDomain = defineDomain({
   tables: {
     projects: domainTable<string, ProjectRecord>(projectSchema),
     folders: domainTable<string, FolderRecord>(folderSchema),
-    workspaceMeta: domainTable<string, WorkspaceOrganizationMeta>(workspaceMetaSchema),
-    sessionMeta: domainTable<string, SessionOrganizationMeta>(sessionMetaSchema),
+    workspace_meta: domainTable<string, WorkspaceOrganizationMeta>(workspaceMetaSchema),
+    session_meta: domainTable<string, SessionOrganizationMeta>(sessionMetaSchema),
   },
 })
