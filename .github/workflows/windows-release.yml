@@ -85,9 +85,17 @@ jobs:
           $root = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $root) { throw 'No Visual Studio installation carries the C++ x64 tools' }
           $vcvars = Join-Path $root 'VC\Auxiliary\Build\vcvars64.bat'
-          cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
-            if ($_ -match '^(?<name>[^=]+)=(?<value>.*)$') { "$($Matches.name)=$($Matches.value)" >> $env:GITHUB_ENV }
+          $captured = cmd /c "`"$vcvars`" >nul 2>&1 && set"
+          if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed with exit code $LASTEXITCODE" }
+          $written = 0
+          foreach ($line in $captured) {
+            if ($line -notmatch '^(?<name>[^=]+)=(?<value>.*)$') { continue }
+            # GITHUB_ENV only reaches later steps, so apply the same values here for the check.
+            Set-Item -Path "env:$($Matches.name)" -Value $Matches.value
+            "$($Matches.name)=$($Matches.value)" >> $env:GITHUB_ENV
+            $written += 1
           }
+          if ($written -eq 0) { throw 'vcvars64.bat produced no environment' }
           Get-Command cl.exe -ErrorAction Stop | ForEach-Object { "cl: $($_.Source)" }
 
       - name: Write the packaging settings
