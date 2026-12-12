@@ -855,8 +855,8 @@
   flex-direction: column;
 }
 
-/* Build identity: a full-width plate above the footer actions, sized so the
-   version reads at a glance. */
+/* Build identity: a full-width plate above the footer actions, set at body
+   text size so it reads as chrome rather than a headline. */
 .buildVersion {
   flex: none;
   align-self: stretch;
@@ -870,9 +870,9 @@
   background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
   color: var(--dsw-alias-label-primary);
   font-family: inherit;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 26px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

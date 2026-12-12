@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-llm-model-schedule",
   "description": "Time-zone-aware automatic model switching with per-Session pins",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "publishConfig": {
     "access": "public"
   },
