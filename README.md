@@ -14,6 +14,13 @@ DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL B
 
 Review the [safety notice](SAFETY.md) before running the project.
 
+## Code signing policy
+
+Windows builds are Authenticode-signed: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). Every signing request is approved manually by the project maintainer.
+
+- Committers, reviewers, and approvers: [@krisstianseyer](https://github.com/krisstianseyer).
+- Privacy: the application contacts only the endpoints you configure (model providers, the update feed, and plugin sources) and checks for updates when automatic updates are enabled; it transfers no other information to networked systems unless you request it.
+
 ## Run
 
 ### Run from `npm`

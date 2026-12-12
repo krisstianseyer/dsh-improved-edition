@@ -14,6 +14,15 @@ DeepSeek Harness 处于 _开发者预览_ 阶段，正在快速迭代。**未来
 
 运行本项目前，请阅读[安全说明](SAFETY.zh.md)。
 
+<a id="code-signing-policy"></a>
+
+## 代码签名政策
+
+Windows 构建经过 Authenticode 签名：免费代码签名由 [SignPath.io](https://signpath.io) 提供，证书由 [SignPath Foundation](https://signpath.org) 签发。每个签名请求均由项目维护者人工批准。
+
+- 提交者、审核者与批准者：[@krisstianseyer](https://github.com/krisstianseyer)。
+- 隐私：应用仅连接你配置的端点（模型提供方、更新源与插件来源），并在启用自动更新时检查更新；除非你主动请求，否则不会向其他联网系统传输信息。
+
 <a id="run"></a>
 
 ## 运行

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the Windows release assets.
+
+  The signing request uploads one GitHub Actions artifact whose ZIP root holds the installer and
+  the portable executable, so the configuration is a <zip-file>. Only the outer NSIS executables
+  are signed: they are PE files, and SignPath does not unpack NSIS containers to sign the
+  application inside them.
+
+  The metadata attributes are restrictions, not overrides: SignPath rejects the request when a
+  file's VERSIONINFO differs, which keeps the signed product name and version pinned to this
+  project. Confirmed against a 1.5.3 build:
+    ProductName    = DeepSeek Harness Enhanced Edition
+    ProductVersion = <version>
+    FileVersion    = <version>
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+
+  <zip-file>
+    <pe-file path="*-setup.exe"
+             product-name="DeepSeek Harness Enhanced Edition"
+             product-version="${version}"
+             file-version="${version}">
+      <authenticode-sign description="DeepSeek Harness Enhanced Edition installer"
+                         description-url="https://github.com/krisstianseyer/dsh-improved-edition"
+                         hash-algorithm="sha256" />
+    </pe-file>
+
+    <pe-file path="*-portable.exe"
+             product-name="DeepSeek Harness Enhanced Edition"
+             product-version="${version}"
+             file-version="${version}">
+      <authenticode-sign description="DeepSeek Harness Enhanced Edition portable executable"
+                         description-url="https://github.com/krisstianseyer/dsh-improved-edition"
+                         hash-algorithm="sha256" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

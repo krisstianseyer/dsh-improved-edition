@@ -1,0 +1,270 @@
+name: Release · Windows · x64 signed
+
+# Builds the Windows installer and portable executable on a GitHub-hosted runner, has both
+# Authenticode-signed through SignPath Foundation, and attaches them to the GitHub release.
+#
+# SignPath signs only artifacts it can trace to a GitHub Actions run of this repository on
+# GitHub-hosted runners, so every job here stays on `windows-*`/`ubuntu-*` images. The four
+# non-secret SignPath identifiers are repository variables; only the API token is a secret:
+#   vars.SIGNPATH_ORGANIZATION_ID, vars.SIGNPATH_PROJECT_SLUG,
+#   vars.SIGNPATH_SIGNING_POLICY_SLUG, vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG
+#   secrets.SIGNPATH_API_TOKEN
+#
+# Artifact signature layout: SignPath embeds Authenticode signatures in the PE certificate
+# table, so no detached .sig files exist; publish SHA256SUMS.txt instead. Signing happens after
+# electron-builder writes the artifacts, which invalidates the differential blockmap, so that
+# file is not published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      unsigned_dry_run:
+        description: 'Build without SignPath signing (debug only; never publish these artifacts)'
+        type: boolean
+        default: false
+      publish:
+        description: 'Create or update the GitHub release for the version in package.json'
+        type: boolean
+        default: false
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: windows-signed-release
+  cancel-in-progress: false
+
+env:
+  # Experimental TypeScript compiler switch (docs/development.md#typescript-project-layout).
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      signed: ${{ steps.mode.outputs.sign }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          clean: true
+
+      - name: Enable pnpm
+        uses: pnpm/action-setup@v5.0.0
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Enable Node.js
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '24'
+
+      - name: Enable Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Enable .NET
+        uses: actions/setup-dotnet@v5.4.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Enable the MSVC toolchain on PATH
+        shell: pwsh
+        run: |
+          # The shared-texture addons call cl.exe without running vcvars, so export the
+          # developer environment into later steps. vswhere ships with every Windows image.
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) { throw 'vswhere.exe is missing from the Windows image' }
+          $root = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $root) { throw 'No Visual Studio installation carries the C++ x64 tools' }
+          $vcvars = Join-Path $root 'VC\Auxiliary\Build\vcvars64.bat'
+          cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
+            if ($_ -match '^(?<name>[^=]+)=(?<value>.*)$') { "$($Matches.name)=$($Matches.value)" >> $env:GITHUB_ENV }
+          }
+          Get-Command cl.exe -ErrorAction Stop | ForEach-Object { "cl: $($_.Source)" }
+
+      - name: Write the packaging settings
+        shell: pwsh
+        run: |
+          # .env.windows is gitignored because a machine preset carries release credentials; the
+          # unsigned CI build needs only the app id and update policy.
+          $settings = @(
+            'DSH_DESKTOP_APP_ID=com.krisstianseyer.dsh-enhanced'
+            'DSH_DESKTOP_AUTO_UPDATE_ENV=test'
+            'DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN=https://github.com'
+            'DSH_DESKTOP_MANDATORY_UPDATE_CONFIG={"allowedPageOrigins":["https://github.com"],"allowedAuthOrigins":["https://github.com"]}'
+            'DSH_DESKTOP_WINDOWS_COMPRESSION_LEVEL=3'
+          )
+          Set-Content -LiteralPath 'apps/desktop/.env.windows' -Value $settings -Encoding utf8NoBOM
+          Get-Content 'apps/desktop/.env.windows'
+
+      - name: Read the release version
+        id: meta
+        shell: pwsh
+        run: |
+          $version = (Get-Content 'apps/desktop/package.json' -Raw | ConvertFrom-Json).version
+          $root = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          if ($version -ne $root) { throw "Desktop version $version does not match root version $root" }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match package version $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Deciding whether to sign
+        id: mode
+        shell: pwsh
+        env:
+          SIGNPATH_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          DRY_RUN: ${{ inputs.unsigned_dry_run }}
+        run: |
+          $sign = ($env:DRY_RUN -ne 'true') -and (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_TOKEN))
+          "sign=$($sign.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          if (-not $sign) { Write-Warning 'Building unsigned; configure the SignPath token and identifiers before publishing.' }
+
+      - name: Install locked dependencies
+        run: |
+          pnpm store path
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm install --frozen-lockfile
+          exit $LASTEXITCODE
+
+      - name: Build the unsigned Windows package
+        shell: pwsh
+        run: |
+          pnpm run package:desktop:win:x64:unsigned
+          exit $LASTEXITCODE
+
+      - name: Stage the executables for signing
+        shell: pwsh
+        run: |
+          $artifacts = 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts'
+          $setup = Get-ChildItem -LiteralPath $artifacts -Filter '*-unsigned-setup.exe' -File | Select-Object -First 1
+          $portable = Get-ChildItem -LiteralPath $artifacts -Filter '*-unsigned-portable.exe' -File | Select-Object -First 1
+          if (-not $setup) { throw "No installer under $artifacts" }
+          if (-not $portable) { throw "No portable executable under $artifacts" }
+          New-Item -ItemType Directory -Path 'sign-in' -Force | Out-Null
+          Copy-Item -LiteralPath $setup.FullName -Destination 'sign-in' -Force
+          Copy-Item -LiteralPath $portable.FullName -Destination 'sign-in' -Force
+          # The artifact configuration pins these VERSIONINFO values; a mismatch fails the request.
+          foreach ($file in Get-ChildItem 'sign-in' -Filter *.exe) {
+            $info = $file.VersionInfo
+            "{0}: ProductName='{1}' ProductVersion='{2}' FileVersion='{3}'" -f $file.Name, $info.ProductName, $info.ProductVersion, $info.FileVersion
+          }
+
+      - name: Upload the unsigned executables
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned
+          path: sign-in/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - name: Sign through SignPath Foundation
+        id: signpath
+        if: steps.mode.outputs.sign == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+          parameters: |
+            version: "${{ steps.meta.outputs.version }}"
+
+      - name: Verify the signatures
+        if: steps.mode.outputs.sign == 'true'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem 'signed' -Filter *.exe -Recurse
+          if (-not $files) { throw 'SignPath returned no executables' }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "$($file.Name): $($signature.Status) — $($signature.StatusMessage)" }
+            if (-not $signature.TimeStamperCertificate) { throw "$($file.Name): signature is not timestamped" }
+            "{0}`n  signer:    {1}`n  timestamp: {2}" -f $file.Name, $signature.SignerCertificate.Subject, $signature.TimeStamperCertificate.Subject
+          }
+          # SignTool is part of the Windows SDK on this image; absence fails the release.
+          signtool verify /pa /all signed\*.exe
+          if ($LASTEXITCODE -ne 0) { throw 'signtool rejected a signed executable' }
+
+      - name: Assemble the release files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          $version = '${{ steps.meta.outputs.version }}'
+          $signed = '${{ steps.mode.outputs.sign }}' -eq 'true'
+          $source = if ($signed) { 'signed' } else { 'sign-in' }
+          foreach ($file in Get-ChildItem $source -Filter *.exe -Recurse) {
+            # Signed builds drop the debug-only "unsigned" suffix from the published name.
+            $name = $file.Name -replace '-unsigned-', '-'
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path 'release' $name) -Force
+          }
+          Get-ChildItem 'release' -Filter *.exe | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          } | Set-Content -LiteralPath 'release/SHA256SUMS.txt' -Encoding utf8NoBOM
+          Get-Content 'release/SHA256SUMS.txt'
+          Get-ChildItem 'release' | Select-Object Name, Length
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: release/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: >-
+      needs.build.outputs.signed == 'true' &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the release files
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release
+
+      - name: Publish the release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          notes="releases/${VERSION}/notes.md"
+          if gh release view "$tag" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" release/*.exe release/SHA256SUMS.txt --repo "$REPOSITORY" --clobber
+          else
+            if [ -f "$notes" ]; then
+              gh release create "$tag" --repo "$REPOSITORY" --title "DeepSeek Harness Enhanced Edition ${VERSION}" --notes-file "$notes"
+            else
+              gh release create "$tag" --repo "$REPOSITORY" --title "DeepSeek Harness Enhanced Edition ${VERSION}" --generate-notes
+            fi
+            gh release upload "$tag" release/*.exe release/SHA256SUMS.txt --repo "$REPOSITORY" --clobber
+          fi
