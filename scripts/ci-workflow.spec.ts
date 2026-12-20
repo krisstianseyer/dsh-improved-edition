@@ -1510,6 +1510,28 @@ describe('DeepSeek e2e workflow', () => {
     expect(JSON.stringify(steps)).not.toContain('apt-get')
   })
 
+  it('skips the real-API suite with a warning when the secret is absent', () => {
+    const workflow = loadWorkflow('.github/workflows/e2e.yml')
+    const e2e = workflowJob(workflow, 'e2e')
+    if (!Array.isArray(e2e.steps)) throw new TypeError('DeepSeek e2e workflow must define steps')
+
+    const steps = e2e.steps.filter(isRecord)
+    const preflight = steps.find(step => step.name === 'Preflight (probe DEEPSEEK_API_KEY)')
+    expect(preflight).toMatchObject({
+      id: 'preflight',
+      env: { DEEPSEEK_API_KEY: '${{ secrets.DEEPSEEK_API_KEY_EXTERNAL }}' },
+    })
+    const run = String(preflight?.run ?? '')
+    expect(run).toContain('::warning::')
+    expect(run).toContain('has_key=false')
+    expect(run).toContain('has_key=true')
+    expect(run).not.toContain('exit 1')
+    for (const name of ['Build (lib for the e2e example bins)', 'Prepare Office runtime', 'E2E tests (real DeepSeek API)']) {
+      const step = steps.find(candidate => candidate.name === name)
+      expect(String(step?.if ?? ''), name).toContain("steps.preflight.outputs.has_key == 'true'")
+    }
+  })
+
   it('bounds profile subprocess fan-out to the tested e2e default', () => {
     const workflow = loadWorkflow('.github/workflows/e2e.yml')
     const e2e = workflowJob(workflow, 'e2e')
